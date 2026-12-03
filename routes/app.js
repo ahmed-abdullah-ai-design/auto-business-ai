@@ -97,6 +97,88 @@ router.delete('/documents/:id', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+// Skills economy (P8): profiles, opportunities, matching, community reviews
+const skillsLib = require('../lib/skills');
+const ROLE_TYPES = ['entrepreneur', 'freelancer', 'professional', 'investor', 'business_owner', 'team'];
+const OPP_KINDS = ['project', 'freelance', 'cofounder', 'investment', 'hiring'];
+
+router.get('/skills/profile/me', requireAuth, (req, res) => {
+  res.json({ profile: db.prepare('SELECT * FROM skill_profiles WHERE user_id=?').get(req.user.id) || null });
+});
+router.put('/skills/profile', requireAuth, (req, res) => {
+  const b = req.body || {};
+  const role = ROLE_TYPES.includes(b.role_type) ? b.role_type : 'freelancer';
+  const avail = ['available', 'busy', 'not_available'].includes(b.availability) ? b.availability : 'available';
+  const url = String(b.portfolio_url || '').slice(0, 200);
+  if (url && !/^https?:\/\//i.test(url)) return res.status(400).json({ error: 'bad_url' });
+  db.prepare(`INSERT INTO skill_profiles (user_id, role_type, title, skills, bio, portfolio_url, availability) VALUES (?,?,?,?,?,?,?)
+    ON CONFLICT(user_id) DO UPDATE SET role_type=excluded.role_type, title=excluded.title, skills=excluded.skills, bio=excluded.bio,
+    portfolio_url=excluded.portfolio_url, availability=excluded.availability, updated_at=datetime('now')`)
+    .run(req.user.id, role, String(b.title || '').slice(0, 120), String(b.skills || '').slice(0, 300), String(b.bio || '').slice(0, 1000), url, avail);
+  res.json({ ok: true });
+});
+router.get('/skills/profiles', requireAuth, (req, res) => {
+  const q = String(req.query.q || '').toLowerCase().trim();
+  let rows = db.prepare(`SELECT p.*, u.name FROM skill_profiles p JOIN users u ON u.id=p.user_id AND u.status='active' ORDER BY p.updated_at DESC LIMIT 100`).all();
+  if (q) rows = rows.filter(r => (r.skills + ' ' + r.title + ' ' + r.name).toLowerCase().includes(q));
+  const rated = db.prepare('SELECT profile_user_id, COUNT(*) n, AVG(rating) avg_rating FROM skill_reviews GROUP BY profile_user_id').all();
+  const rmap = Object.fromEntries(rated.map(r => [r.profile_user_id, { n: r.n, avg: Math.round(r.avg_rating * 10) / 10 }]));
+  res.json({ items: rows.map(r => ({ ...r, reviews: rmap[r.user_id] || { n: 0, avg: 0 } })) });
+});
+router.get('/skills/profiles/:userId', requireAuth, (req, res) => {
+  const p = db.prepare('SELECT p.*, u.name FROM skill_profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id=?').get(req.params.userId);
+  if (!p) return res.status(404).json({ error: 'not_found' });
+  const reviews = db.prepare('SELECT r.*, u.name AS reviewer_name FROM skill_reviews r JOIN users u ON u.id=r.reviewer_user_id WHERE r.profile_user_id=? ORDER BY r.created_at DESC LIMIT 50').all(p.user_id);
+  res.json({ profile: p, reviews });
+});
+router.post('/skills/reviews', requireAuth, (req, res) => {
+  const b = req.body || {};
+  const pid = Number(b.profile_user_id);
+  const rating = Number(b.rating);
+  if (!pid || !(rating >= 1 && rating <= 5)) return res.status(400).json({ error: 'bad_input' });
+  if (pid === req.user.id) return res.status(400).json({ error: 'cannot_review_self' });
+  if (!db.prepare('SELECT user_id FROM skill_profiles WHERE user_id=?').get(pid)) return res.status(404).json({ error: 'not_found' });
+  db.prepare(`INSERT INTO skill_reviews (profile_user_id, reviewer_user_id, rating, body) VALUES (?,?,?,?)
+    ON CONFLICT(profile_user_id, reviewer_user_id) DO UPDATE SET rating=excluded.rating, body=excluded.body, created_at=datetime('now')`)
+    .run(pid, req.user.id, rating, String(b.body || '').slice(0, 500));
+  res.json({ ok: true });
+});
+router.get('/skills/opportunities', requireAuth, (req, res) => {
+  const rows = db.prepare(`SELECT o.*, u.name AS owner_name FROM opportunities o JOIN users u ON u.id=o.user_id WHERE o.status='open' ORDER BY o.created_at DESC LIMIT 100`).all();
+  res.json({ items: rows });
+});
+router.post('/skills/opportunities', requireAuth, (req, res) => {
+  const b = req.body || {};
+  const title = String(b.title || '').trim().slice(0, 150);
+  if (!title) return res.status(400).json({ error: 'title_required' });
+  const kind = OPP_KINDS.includes(b.kind) ? b.kind : 'project';
+  const info = db.prepare('INSERT INTO opportunities (user_id, kind, title, description, skills_needed, budget_text) VALUES (?,?,?,?,?,?)')
+    .run(req.user.id, kind, title, String(b.description || '').slice(0, 1000), String(b.skills_needed || '').slice(0, 300), String(b.budget_text || '').slice(0, 100));
+  res.json({ ok: true, id: info.lastInsertRowid });
+});
+router.put('/skills/opportunities/:id', requireAuth, (req, res) => {
+  const st = (req.body || {}).status === 'closed' ? 'closed' : 'open';
+  db.prepare(`UPDATE opportunities SET status=?, updated_at=datetime('now') WHERE id=? AND user_id=?`).run(st, req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+router.delete('/skills/opportunities/:id', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM opportunities WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+// Matching: deterministic skill overlap (lib/skills.js), no fake AI scores
+router.get('/skills/opportunities/:id/matches', requireAuth, (req, res) => {
+  const opp = db.prepare('SELECT * FROM opportunities WHERE id=?').get(req.params.id);
+  if (!opp) return res.status(404).json({ error: 'not_found' });
+  const profiles = db.prepare(`SELECT p.*, u.name FROM skill_profiles p JOIN users u ON u.id=p.user_id AND u.status='active' AND p.availability='available'`).all();
+  res.json({ matches: skillsLib.rankProfiles(opp, profiles).slice(0, 20), method: 'skill_overlap' });
+});
+router.get('/skills/profile/matches', requireAuth, (req, res) => {
+  const p = db.prepare('SELECT * FROM skill_profiles WHERE user_id=?').get(req.user.id);
+  if (!p) return res.status(404).json({ error: 'no_profile' });
+  const opps = db.prepare(`SELECT o.*, u.name AS owner_name FROM opportunities o JOIN users u ON u.id=o.user_id WHERE o.status='open'`).all();
+  res.json({ matches: skillsLib.rankOpportunities(p, opps).slice(0, 20), method: 'skill_overlap' });
+});
+
 // Projects CRUD
 
 router.get('/advisor/messages', requireAuth, (req, res) => {

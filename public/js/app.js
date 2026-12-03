@@ -37,6 +37,15 @@ const STR = {
     no_documents: 'لا مستندات بعد — ولّد أول مستند', save_edits: 'حفظ التعديلات', open_doc: 'فتح', edit_source_hint: 'عدّل النص مباشرة ثم احفظ التعديلات', my_documents: 'مستنداتي',
     board: 'مجلس الإدارة الذكي', board_sub: 'أربعة أعضاء مجلس (CEO، CFO، CMO، COO) يحللون نشاطك بتسلسل منسّق ويصدرون قرارًا موحدًا — توصيات استشارية فقط، لا إجراءات تنفيذية', run_board: 'اجمع المجلس',
     business_name: 'نشاطك / فكرتك', stage: 'المرحلة الحالية', challenge: 'أكبر تحدٍ الآن', market: 'السوق', extra_notes: 'معلومات إضافية (أرقام، ميزانية…)',
+    skills: 'اقتصاد المهارات', skills_sub: 'ملفات مهنية، فرص، ومطابقة حقيقية بين الاحتياج والمهارات', my_profile: 'ملفي المهني', role_type: 'النوع',
+    role_entrepreneur: 'رائد أعمال', role_freelancer: 'فريلانسر', role_professional: 'محترف', role_investor: 'مستثمر', role_business_owner: 'صاحب عمل', role_team: 'فريق ستارتب',
+    skills_label: 'مهاراتك (مفصولة بفواصل)', bio: 'نبذة', portfolio: 'رابط أعمالك', availability: 'الحالة', avail_available: 'متاح', avail_busy: 'مشغول', avail_not_available: 'غير متاح',
+    directory: 'دليل المواهب', search_skills: 'ابحث بمهارة أو اسم…', opportunities: 'الفرص', post_opportunity: 'انشر فرصة', title_label: 'العنوان',
+    opp_project: 'مشروع', opp_freelance: 'عمل حر', opp_cofounder: 'شريك مؤسس', opp_investment: 'استثمار', opp_hiring: 'توظيف', budget: 'الميزانية', skills_needed: 'المهارات المطلوبة',
+    find_matches: 'المطابقات', match_score: 'التطابق', matched_skills: 'متطابقة', missing_skills: 'ناقصة', my_matches: 'فرص تناسب مهاراتي',
+    no_profile_yet: 'أنشئ ملفك المهني من الأسفل لتحصل على مطابقات', reviews: 'التقييمات', add_review: 'أضف تقييمك', rating: 'التقييم (1-5)',
+    community_reviews_note: 'تقييمات مجتمعية من مستخدمي المنصة — ليست توثيقًا لتعاملات مالية', close_opp: 'إغلاق الفرصة', reopen_opp: 'إعادة فتح',
+    matching_method: 'مطابقة حتمية بحسب تقاطع المهارات — لا ادعاء AI', view_profile: 'عرض الملف', no_opps: 'لا فرص مفتوحة بعد — انشر أول فرصة', no_profiles: 'لا ملفات بعد — كن أول من ينشئ ملفه',
   },
   en: {
     tagline: 'Your Idea. Your Business. Your Future.',
@@ -73,6 +82,15 @@ const STR = {
     no_documents: 'No documents yet - generate your first one', save_edits: 'Save edits', open_doc: 'Open', edit_source_hint: 'Edit the text directly, then save', my_documents: 'My documents',
     board: 'AI Board of Agents', board_sub: 'Four board members (CEO, CFO, CMO, COO) analyze your business in a coordinated sequence and issue a unified decision - advisory recommendations only, nothing is executed', run_board: 'Convene the board',
     business_name: 'Your business / idea', stage: 'Current stage', challenge: 'Biggest challenge now', market: 'Market', extra_notes: 'Extra info (figures, budget...)',
+    skills: 'Skills Economy', skills_sub: 'Professional profiles, opportunities, and real matching between needs and skills', my_profile: 'My profile', role_type: 'Type',
+    role_entrepreneur: 'Entrepreneur', role_freelancer: 'Freelancer', role_professional: 'Professional', role_investor: 'Investor', role_business_owner: 'Business owner', role_team: 'Startup team',
+    skills_label: 'Your skills (comma separated)', bio: 'Bio', portfolio: 'Portfolio link', availability: 'Availability', avail_available: 'Available', avail_busy: 'Busy', avail_not_available: 'Not available',
+    directory: 'Talent directory', search_skills: 'Search by skill or name...', opportunities: 'Opportunities', post_opportunity: 'Post an opportunity', title_label: 'Title',
+    opp_project: 'Project', opp_freelance: 'Freelance', opp_cofounder: 'Co-founder', opp_investment: 'Investment', opp_hiring: 'Hiring', budget: 'Budget', skills_needed: 'Skills needed',
+    find_matches: 'Matches', match_score: 'Match', matched_skills: 'Matched', missing_skills: 'Missing', my_matches: 'Opportunities fitting my skills',
+    no_profile_yet: 'Create your profile below to get matches', reviews: 'Reviews', add_review: 'Add your review', rating: 'Rating (1-5)',
+    community_reviews_note: 'Community reviews from platform users - not verified transactions', close_opp: 'Close', reopen_opp: 'Reopen',
+    matching_method: 'Deterministic matching by skill overlap - no AI claims', view_profile: 'View profile', no_opps: 'No open opportunities yet - post the first one', no_profiles: 'No profiles yet - be the first',
   }
 };
 const t = (k) => (STR[state.lang] && STR[state.lang][k]) || k;
@@ -108,6 +126,7 @@ function renderNav() {
     items.push(`<a href="#/finance" data-r="finance">${t('finance')}</a>`);
     items.push(`<a href="#/crm" data-r="crm">${t('crm')}</a>`);
     items.push(`<a href="#/documents" data-r="documents">${t('documents')}</a>`);
+    items.push(`<a href="#/skills" data-r="skills">${t('skills')}</a>`);
     items.push(`<a href="#/projects" data-r="projects">${t('my_projects')}</a>`);
     items.push(`<a href="#/pricing" data-r="pricing">${t('pricing')}</a>`);
     items.push(`<a href="#/support" data-r="support">${t('support')}</a>`);

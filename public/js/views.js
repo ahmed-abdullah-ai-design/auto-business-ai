@@ -212,6 +212,154 @@ async function submitFinance(ev) {
 }
 async function deleteFinance(id) { await api(`/finance/${id}`, { method: 'DELETE' }).catch(() => {}); render(); }
 
+// ---------- Skills economy (P8) ----------
+const SKILL_ROLE_TYPES = ['entrepreneur', 'freelancer', 'professional', 'investor', 'business_owner', 'team'];
+const OPP_KINDS = ['project', 'freelance', 'cofounder', 'investment', 'hiring'];
+function roleBadge(r) { return `<span class="badge">${t('role_' + r)}</span>`; }
+function stars(avg, n) { return n ? `<span class="badge gold">★ ${avg} (${n})</span>` : ''; }
+
+async function pageSkills() {
+  if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
+  const [me, profiles, opps] = await Promise.all([
+    api('/skills/profile/me').catch(() => ({ profile: null })),
+    api('/skills/profiles').catch(() => ({ items: [] })),
+    api('/skills/opportunities').catch(() => ({ items: [] })),
+  ]);
+  const p = me.profile;
+  let matchesHtml = '';
+  if (p) {
+    const m = await api('/skills/profile/matches').catch(() => ({ matches: [] }));
+    matchesHtml = `<h3 class="section-title">${t('my_matches')}</h3><div class="card">${(m.matches || []).map(x => `
+      <div style="padding:6px 0;border-bottom:1px solid var(--border)">
+        <strong>${esc(x.opportunity.title)}</strong> <span class="badge">${t('opp_' + x.opportunity.kind)}</span>
+        <span class="badge gold">${t('match_score')} ${Math.round(x.score * 100)}%</span>
+        <div class="muted" style="font-size:.8rem">${t('matched_skills')}: ${esc(x.matched.join('، '))} ${x.missing.length ? ' · ' + t('missing_skills') + ': ' + esc(x.missing.join('، ')) : ''}</div>
+      </div>`).join('') || `<p class="muted">${t('no_items')}</p>`}</div>`;
+  }
+  return `<div class="toolbar"><h2>${t('skills')}</h2></div>
+  <p class="muted">${t('skills_sub')}</p>
+  <p class="muted" style="font-size:.78rem">${t('matching_method')}</p>
+  ${matchesHtml}
+  <h3 class="section-title">${t('opportunities')}</h3>
+  <form class="card" id="opp-form" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+    <div><label>${t('title_label')} *</label><input name="title" required style="width:160px"></div>
+    <div><label>${t('doc_kind')}</label><select name="kind">${OPP_KINDS.map(k => `<option value="${k}">${t('opp_' + k)}</option>`).join('')}</select></div>
+    <div><label>${t('skills_needed')}</label><input name="skills_needed" style="width:160px"></div>
+    <div><label>${t('budget')}</label><input name="budget_text" style="width:100px"></div>
+    <div style="flex:1;min-width:180px"><label>${t('note')}</label><input name="description"></div>
+    <button class="btn sm" type="submit">${t('post_opportunity')}</button>
+  </form>
+  <div id="opp-msg"></div>
+  <div class="card" style="margin-top:10px">${(opps.items || []).map(o => `
+    <div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);flex-wrap:wrap">
+      <span class="badge gold">${t('opp_' + o.kind)}</span>
+      <strong>${esc(o.title)}</strong>
+      <span class="muted" style="font-size:.82rem">${esc(o.skills_needed)}</span>
+      ${o.budget_text ? `<span class="badge">${esc(o.budget_text)}</span>` : ''}
+      <span class="muted" style="font-size:.75rem">${esc(o.owner_name)}</span>
+      <button class="btn ghost sm" style="margin-inline-start:auto" onclick="showOppMatches(${o.id}, this)">${t('find_matches')}</button>
+      ${o.user_id === state.user.id ? `<button class="btn ghost sm" onclick="closeOpp(${o.id})">${t('close_opp')}</button><button class="btn bad sm" onclick="deleteOpp(${o.id})">✕</button>` : ''}
+    </div>
+    <div class="opp-matches" id="opp-matches-${o.id}"></div>`).join('') || `<p class="muted">${t('no_opps')}</p>`}</div>
+  <h3 class="section-title">${t('directory')}</h3>
+  <div class="card"><input id="skills-search" placeholder="${t('search_skills')}" oninput="filterSkills(this.value)" style="width:100%;margin-bottom:10px">
+  <div id="skills-list">${(profiles.items || []).map(profileRowHTML).join('') || `<p class="muted">${t('no_profiles')}</p>`}</div></div>
+  <h3 class="section-title">${t('my_profile')}</h3>
+  <form class="card" id="skills-form" style="max-width:none">
+    <div class="grid cols2">
+      <div><label>${t('role_type')}</label><select name="role_type">${SKILL_ROLE_TYPES.map(r => `<option value="${r}" ${p && p.role_type === r ? 'selected' : ''}>${t('role_' + r)}</option>`).join('')}</select></div>
+      <div><label>${t('availability')}</label><select name="availability">${['available', 'busy', 'not_available'].map(a => `<option value="${a}" ${p && p.availability === a ? 'selected' : ''}>${t('avail_' + a)}</option>`).join('')}</select></div>
+      <div><label>${t('title_label')}</label><input name="title" value="${esc(p ? p.title : '')}"></div>
+      <div><label>${t('portfolio')}</label><input name="portfolio_url" dir="ltr" value="${esc(p ? p.portfolio_url : '')}"></div>
+      <div style="grid-column:1/-1"><label>${t('skills_label')}</label><input name="skills" value="${esc(p ? p.skills : '')}"></div>
+      <div style="grid-column:1/-1"><label>${t('bio')}</label><textarea name="bio" rows="3">${esc(p ? p.bio : '')}</textarea></div>
+    </div>
+    <div id="skills-msg" style="margin-top:8px"></div>
+    <button class="btn" style="margin-top:12px" type="submit">${t('save')}</button>
+  </form>`;
+}
+function profileRowHTML(r) {
+  return `<div class="skill-row" style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);flex-wrap:wrap" data-search="${esc((r.name + ' ' + r.title + ' ' + r.skills).toLowerCase())}">
+    <strong>${esc(r.name)}</strong>${roleBadge(r.role_type)}${stars(r.reviews.avg, r.reviews.n)}
+    <span class="muted" style="font-size:.82rem">${esc(r.title)}</span>
+    <span class="muted" style="font-size:.78rem">${esc(r.skills)}</span>
+    <a class="btn ghost sm" style="margin-inline-start:auto" href="#/skilluser/${r.user_id}">${t('view_profile')}</a>
+  </div>`;
+}
+function filterSkills(q) {
+  q = q.toLowerCase().trim();
+  document.querySelectorAll('.skill-row').forEach(el => { el.style.display = !q || el.dataset.search.includes(q) ? '' : 'none'; });
+}
+async function submitSkillsProfile(ev) {
+  ev.preventDefault(); const f = ev.target;
+  try {
+    await api('/skills/profile', { method: 'PUT', body: { role_type: f.role_type.value, availability: f.availability.value, title: f.title.value, portfolio_url: f.portfolio_url.value, skills: f.skills.value, bio: f.bio.value } });
+    document.getElementById('skills-msg').innerHTML = `<div class="msg ok">${t('saved')}</div>`;
+    setTimeout(render, 800);
+  } catch (e) { document.getElementById('skills-msg').innerHTML = `<div class="msg error">${esc(e.data && e.data.error || e.message)}</div>`; }
+  return false;
+}
+async function submitOpp(ev) {
+  ev.preventDefault(); const f = ev.target;
+  try {
+    await api('/skills/opportunities', { body: { title: f.title.value, kind: f.kind.value, skills_needed: f.skills_needed.value, budget_text: f.budget_text.value, description: f.description.value } });
+    render();
+  } catch (e) { document.getElementById('opp-msg').innerHTML = `<div class="msg error">${esc(e.data && e.data.error || e.message)}</div>`; }
+  return false;
+}
+async function closeOpp(id) { await api(`/skills/opportunities/${id}`, { method: 'PUT', body: { status: 'closed' } }).catch(() => {}); render(); }
+async function deleteOpp(id) { await api(`/skills/opportunities/${id}`, { method: 'DELETE' }).catch(() => {}); render(); }
+async function showOppMatches(id, btn) {
+  const box = document.getElementById('opp-matches-' + id);
+  if (box.innerHTML) { box.innerHTML = ''; return; }
+  btn.disabled = true;
+  try {
+    const m = await api(`/skills/opportunities/${id}/matches`);
+    box.innerHTML = (m.matches || []).map(x => `
+      <div style="display:flex;gap:8px;align-items:center;padding:5px 0 5px 20px;font-size:.85rem">
+        <span class="badge gold">${Math.round(x.score * 100)}%</span>
+        <a href="#/skilluser/${x.profile.user_id}" style="color:var(--gold)">${esc(x.profile.name)}</a>
+        ${roleBadge(x.profile.role_type)}
+        <span class="muted">${t('matched_skills')}: ${esc(x.matched.join('، ')) || '—'}</span>
+      </div>`).join('') || `<p class="muted" style="padding-inline-start:20px;font-size:.85rem">${t('no_profiles')}</p>`;
+  } finally { btn.disabled = false; }
+}
+async function pageSkillUser(id) {
+  if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
+  const data = await api(`/skills/profiles/${id}`);
+  const p = data.profile;
+  return `<div class="toolbar"><h2>${esc(p.name)}</h2><a class="btn ghost sm" href="#/skills">←</a></div>
+  <div class="card">
+    ${roleBadge(p.role_type)} <span class="badge ${p.availability === 'available' ? 'ok' : ''}">${t('avail_' + p.availability)}</span>
+    <h3 style="margin-top:8px">${esc(p.title)}</h3>
+    <p>${esc(p.bio)}</p>
+    <p class="muted" style="font-size:.85rem">${esc(p.skills)}</p>
+    ${p.portfolio_url ? `<a href="${esc(p.portfolio_url)}" target="_blank" rel="noopener" style="color:var(--gold)">${t('portfolio')} ←</a>` : ''}
+  </div>
+  <h3 class="section-title">${t('reviews')}</h3>
+  <p class="muted" style="font-size:.78rem">${t('community_reviews_note')}</p>
+  <div class="card">${(data.reviews || []).map(r => `
+    <div style="padding:8px 0;border-bottom:1px solid var(--border)">
+      <span class="badge gold">★ ${r.rating}</span> <strong>${esc(r.reviewer_name)}</strong>
+      <div class="muted" style="font-size:.85rem">${esc(r.body)}</div>
+    </div>`).join('') || `<p class="muted">${t('no_items')}</p>`}</div>
+  ${p.user_id !== state.user.id ? `<form class="card" id="review-form" data-profile="${p.user_id}" style="margin-top:12px">
+    <h3>${t('add_review')}</h3>
+    <label>${t('rating')}</label><input name="rating" type="number" min="1" max="5" required style="width:80px">
+    <label>${t('note')}</label><textarea name="body" rows="2"></textarea>
+    <div id="review-msg"></div>
+    <button class="btn sm" style="margin-top:10px" type="submit">${t('add_review')}</button>
+  </form>` : ''}`;
+}
+async function submitReview(ev) {
+  ev.preventDefault(); const f = ev.target;
+  try {
+    await api('/skills/reviews', { body: { profile_user_id: Number(f.dataset.profile), rating: Number(f.rating.value), body: f.body.value } });
+    render();
+  } catch (e) { document.getElementById('review-msg').innerHTML = `<div class="msg error">${esc(e.data && e.data.error || e.message)}</div>`; }
+  return false;
+}
+
 // ---------- Multi-agent board (P7) ----------
 async function pageBoard() {
   if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
@@ -517,6 +665,8 @@ const routes = {
   'crm': () => pageCrm(),
   'documents': () => pageDocuments(),
   'board': () => pageBoard(),
+  'skills': () => pageSkills(),
+  'skilluser': (id) => pageSkillUser(id),
   'admin': (tab) => pageAdmin(tab),
 };
 
@@ -558,6 +708,12 @@ async function render() {
   if (df) df.addEventListener('submit', submitDoc);
   const bf = document.getElementById('board-form');
   if (bf) bf.addEventListener('submit', submitBoard);
+  const sf = document.getElementById('skills-form');
+  if (sf) sf.addEventListener('submit', submitSkillsProfile);
+  const of = document.getElementById('opp-form');
+  if (of) of.addEventListener('submit', submitOpp);
+  const rvf = document.getElementById('review-form');
+  if (rvf) rvf.addEventListener('submit', submitReview);
   document.getElementById('engine-note').textContent = t('disclaimer');
 }
 

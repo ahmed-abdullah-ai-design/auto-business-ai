@@ -6,6 +6,7 @@ import * as aiw from './aiw.js';
 import reg from '../lib/registry.js';
 import docgen from '../lib/docgen.js';
 import board from '../lib/board.js';
+import skillsLib from '../lib/skills.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -352,6 +353,96 @@ export async function handleApi(request, env) {
       await db.run('DELETE FROM documents WHERE id=? AND user_id=?', did, user.id);
       return json({ ok: true });
     }
+  }
+
+  // ---- skills economy (P8) ----
+  if (path === '/api/skills/profile/me' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    return json({ profile: (await db.get('SELECT * FROM skill_profiles WHERE user_id=?', user.id)) || null });
+  }
+  if (path === '/api/skills/profile' && method === 'PUT') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const body = await readBody();
+    const role = ['entrepreneur', 'freelancer', 'professional', 'investor', 'business_owner', 'team'].includes(body.role_type) ? body.role_type : 'freelancer';
+    const avail = ['available', 'busy', 'not_available'].includes(body.availability) ? body.availability : 'available';
+    const url2 = String(body.portfolio_url || '').slice(0, 200);
+    if (url2 && !/^https?:\/\//i.test(url2)) return json({ error: 'bad_url' }, 400);
+    await db.run(`INSERT INTO skill_profiles (user_id, role_type, title, skills, bio, portfolio_url, availability) VALUES (?,?,?,?,?,?,?)
+      ON CONFLICT(user_id) DO UPDATE SET role_type=excluded.role_type, title=excluded.title, skills=excluded.skills, bio=excluded.bio,
+      portfolio_url=excluded.portfolio_url, availability=excluded.availability, updated_at=datetime('now')`,
+      user.id, role, String(body.title || '').slice(0, 120), String(body.skills || '').slice(0, 300), String(body.bio || '').slice(0, 1000), url2, avail);
+    return json({ ok: true });
+  }
+  if (path === '/api/skills/profiles' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const q = String(new URL(request.url).searchParams.get('q') || '').toLowerCase().trim();
+    let rows = await db.all(`SELECT p.*, u.name FROM skill_profiles p JOIN users u ON u.id=p.user_id AND u.status='active' ORDER BY p.updated_at DESC LIMIT 100`);
+    if (q) rows = rows.filter((r) => (r.skills + ' ' + r.title + ' ' + r.name).toLowerCase().includes(q));
+    const rated = await db.all('SELECT profile_user_id, COUNT(*) n, AVG(rating) avg_rating FROM skill_reviews GROUP BY profile_user_id');
+    const rmap = Object.fromEntries(rated.map((r) => [r.profile_user_id, { n: r.n, avg: Math.round(r.avg_rating * 10) / 10 }]));
+    return json({ items: rows.map((r) => ({ ...r, reviews: rmap[r.user_id] || { n: 0, avg: 0 } })) });
+  }
+  const skillProfileMatch = path.match(/^\/api\/skills\/profiles\/(\d+)$/);
+  if (skillProfileMatch && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const p = await db.get('SELECT p.*, u.name FROM skill_profiles p JOIN users u ON u.id=p.user_id WHERE p.user_id=?', Number(skillProfileMatch[1]));
+    if (!p) return json({ error: 'not_found' }, 404);
+    const reviews = await db.all('SELECT r.*, u.name AS reviewer_name FROM skill_reviews r JOIN users u ON u.id=r.reviewer_user_id WHERE r.profile_user_id=? ORDER BY r.created_at DESC LIMIT 50', p.user_id);
+    return json({ profile: p, reviews });
+  }
+  if (path === '/api/skills/reviews' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const body = await readBody();
+    const pid = Number(body.profile_user_id);
+    const rating = Number(body.rating);
+    if (!pid || !(rating >= 1 && rating <= 5)) return json({ error: 'bad_input' }, 400);
+    if (pid === user.id) return json({ error: 'cannot_review_self' }, 400);
+    if (!(await db.get('SELECT user_id FROM skill_profiles WHERE user_id=?', pid))) return json({ error: 'not_found' }, 404);
+    await db.run(`INSERT INTO skill_reviews (profile_user_id, reviewer_user_id, rating, body) VALUES (?,?,?,?)
+      ON CONFLICT(profile_user_id, reviewer_user_id) DO UPDATE SET rating=excluded.rating, body=excluded.body, created_at=datetime('now')`,
+      pid, user.id, rating, String(body.body || '').slice(0, 500));
+    return json({ ok: true });
+  }
+  if (path === '/api/skills/opportunities' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    return json({ items: await db.all(`SELECT o.*, u.name AS owner_name FROM opportunities o JOIN users u ON u.id=o.user_id WHERE o.status='open' ORDER BY o.created_at DESC LIMIT 100`) });
+  }
+  if (path === '/api/skills/opportunities' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const body = await readBody();
+    const title = String(body.title || '').trim().slice(0, 150);
+    if (!title) return json({ error: 'title_required' }, 400);
+    const kind = ['project', 'freelance', 'cofounder', 'investment', 'hiring'].includes(body.kind) ? body.kind : 'project';
+    const info = await db.run('INSERT INTO opportunities (user_id, kind, title, description, skills_needed, budget_text) VALUES (?,?,?,?,?,?)',
+      user.id, kind, title, String(body.description || '').slice(0, 1000), String(body.skills_needed || '').slice(0, 300), String(body.budget_text || '').slice(0, 100));
+    return json({ ok: true, id: info.lastInsertRowid });
+  }
+  const oppMatch = path.match(/^\/api\/skills\/opportunities\/(\d+)(\/matches)?$/);
+  if (oppMatch && !oppMatch[2] && method === 'PUT') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const body = await readBody();
+    const st = body.status === 'closed' ? 'closed' : 'open';
+    await db.run(`UPDATE opportunities SET status=?, updated_at=datetime('now') WHERE id=? AND user_id=?`, st, Number(oppMatch[1]), user.id);
+    return json({ ok: true });
+  }
+  if (oppMatch && !oppMatch[2] && method === 'DELETE') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    await db.run('DELETE FROM opportunities WHERE id=? AND user_id=?', Number(oppMatch[1]), user.id);
+    return json({ ok: true });
+  }
+  if (oppMatch && oppMatch[2] && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const opp = await db.get('SELECT * FROM opportunities WHERE id=?', Number(oppMatch[1]));
+    if (!opp) return json({ error: 'not_found' }, 404);
+    const profiles = await db.all(`SELECT p.*, u.name FROM skill_profiles p JOIN users u ON u.id=p.user_id AND u.status='active' AND p.availability='available'`);
+    return json({ matches: skillsLib.rankProfiles(opp, profiles).slice(0, 20), method: 'skill_overlap' });
+  }
+  if (path === '/api/skills/profile/matches' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const p = await db.get('SELECT * FROM skill_profiles WHERE user_id=?', user.id);
+    if (!p) return json({ error: 'no_profile' }, 404);
+    const opps = await db.all(`SELECT o.*, u.name AS owner_name FROM opportunities o JOIN users u ON u.id=o.user_id WHERE o.status='open'`);
+    return json({ matches: skillsLib.rankOpportunities(p, opps).slice(0, 20), method: 'skill_overlap' });
   }
 
   // ---- projects ----
