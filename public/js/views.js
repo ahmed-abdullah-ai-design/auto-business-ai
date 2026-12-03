@@ -49,9 +49,11 @@ async function toggleTask(id, done) { await api(`/tasks/${id}`, { method: 'PUT',
 
 async function pageNotifications() {
   if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
-  const { items } = await api('/notifications').catch(() => ({ items: [] }));
+  const data = await api('/notifications').catch(() => ({ items: [] }));
+  const { items } = data;
   setTimeout(async () => { await api('/notifications/read', { body: {} }).catch(() => {}); state.unread = 0; renderNav(); }, 400);
   return `<div class="toolbar"><h2>${t('notifications')}</h2></div>
+  ${data.email_enabled === false ? `<div class="msg error" style="background:var(--card);border:1px solid var(--border);color:var(--muted)">${t('email_off_note')}</div>` : ''}
   <div class="card">${(items || []).map(n => `<div style="padding:8px 0;border-bottom:1px solid var(--border);${n.read ? '' : 'font-weight:700'}">
     <div>${esc(n.title)}</div>${n.body ? `<div class="muted" style="font-size:.85rem">${esc(n.body)}</div>` : ''}
     <div class="muted" style="font-size:.72rem">${esc(n.created_at)}</div></div>`).join('') || `<p class="muted">${t('no_items')}</p>`}</div>`;
@@ -622,7 +624,7 @@ async function pageAdmin(tab) {
       <label>value</label><input name="value">
       <button class="btn sm" style="margin-top:10px" type="submit">${t('save')}</button></form>
       <table class="data" style="margin-top:14px">${settings.map(s => `<tr><td>${esc(s.key)}</td><td>${esc(s.value)}</td></tr>`).join('')}</table>
-      <p class="muted" style="margin-top:8px;font-size:.82rem">AI integration: set ai_api_key / ai_base_url / ai_model, or use env vars AI_API_KEY, AI_BASE_URL, AI_MODEL.</p>`;
+      <p class="muted" style="margin-top:8px;font-size:.82rem">AI integration: set ai_api_key / ai_base_url / ai_model, or use env vars AI_API_KEY, AI_BASE_URL, AI_MODEL.<br>Email notifications: set smtp_host, smtp_port, smtp_user, smtp_from to enable external email sending; in-app notifications work without them.</p>`;
   } else if (tab === 'audit') {
     const { logs } = await api('/admin/audit');
     body = `<table class="data"><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Detail</th></tr>${logs.map(l => `<tr><td>${esc(l.created_at)}</td><td>${esc(l.email || l.actor_id || '')}</td><td>${esc(l.action)}</td><td>${esc(l.entity || '')} ${esc(l.entity_id || '')}</td><td>${esc(l.detail)}</td></tr>`).join('')}</table>`;
@@ -642,6 +644,66 @@ async function savePlan(ev, code) {
 async function saveSetting(ev) {
   ev.preventDefault();
   await api('/admin/settings', { method: 'PUT', body: { key: ev.target.key.value, value: ev.target.value.value } }); render(); return false;
+}
+
+async function pageWorkspaces() {
+  if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
+  const data = await api('/workspaces').catch(() => ({ items: [] }));
+  return `<div class="toolbar"><h2>${t('workspaces')}</h2></div>
+  <form class="card" id="ws-create" style="max-width:none"><label>${t('workspace_name')}</label><input name="name" required>
+    <div id="ws-msg" style="margin-top:8px"></div>
+    <button class="btn" style="margin-top:10px" type="submit">${t('new_workspace')}</button></form>
+  <div class="card">${(data.items || []).map(w => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+    <a href="#/workspace/${w.id}" style="color:var(--gold);font-weight:700">${esc(w.name)}</a>
+    <span class="muted" style="font-size:.8rem">${t('members')}: ${w.member_count} · ${t('workspace_projects')}: ${w.project_count}</span></div>`).join('') || `<p class="muted">${t('no_workspaces')}</p>`}</div>`;
+}
+async function submitWsCreate(ev) {
+  ev.preventDefault(); const f = ev.target;
+  try {
+    const r = await api('/workspaces', { body: { name: f.name.value } });
+    location.hash = '#/workspace/' + r.id;
+  } catch (e) { document.getElementById('ws-msg').innerHTML = `<div class="msg error">${esc(e.data && e.data.error || e.message)}</div>`; }
+  return false;
+}
+async function pageWorkspaceDetail(id) {
+  if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
+  const data = await api(`/workspaces/${id}`);
+  const w = data.org;
+  const myRole = data.role;
+  const canManage = myRole === 'owner' || myRole === 'admin';
+  const roleLabel = (r) => t('role_' + r);
+  const attachable = data.my_projects || [];
+  return `<div class="toolbar"><h2>${esc(w.name)}</h2><a class="btn ghost sm" href="#/workspaces">←</a></div>
+  <h3 class="section-title">${t('members')}</h3>
+  <div class="card">${(data.members || []).map(m => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+    <strong>${esc(m.name || '')}</strong><span class="muted" style="font-size:.82rem">${esc(m.email)}</span><span class="badge">${roleLabel(m.role)}</span>
+    ${canManage && m.role !== 'owner' && m.user_id !== state.user.id ? `<button class="btn bad sm" style="margin-inline-start:auto" onclick="wsRemoveMember(${w.id}, ${m.user_id})">✕</button>` : ''}</div>`).join('')}
+    ${canManage ? `<form id="ws-add" onsubmit="return wsAddMember(event, ${w.id})" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+      <input name="email" placeholder="${t('member_email')}" required style="flex:2;min-width:180px" dir="ltr">
+      <select name="role"><option value="member">${t('role_member')}</option><option value="admin">${t('role_admin')}</option></select>
+      <button class="btn sm" type="submit">${t('add_member')}</button></form><div id="ws-add-msg" style="margin-top:6px"></div>` : ''}</div>
+  <h3 class="section-title">${t('workspace_projects')}</h3>
+  <div class="card">${(data.projects || []).map(p => `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
+    <strong>${esc(p.title || '')}</strong> <span class="badge">${esc(p.status || '')}</span>
+    <span class="muted" style="font-size:.8rem">${esc((p.idea || '').slice(0, 120))}</span></div>`).join('') || `<p class="muted">${t('no_items')}</p>`}
+    ${myRole && attachable.length ? `<form onsubmit="return wsAttach(event, ${w.id})" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+      <select name="project_id">${attachable.map(p => `<option value="${p.id}">${esc(p.title || '')}</option>`).join('')}</select>
+      <button class="btn sm" type="submit">${t('attach_project')}</button></form>` : ''}</div>`;
+}
+async function wsAddMember(ev, wsId) {
+  ev.preventDefault(); const f = ev.target;
+  try { await api(`/workspaces/${wsId}/members`, { body: { email: f.email.value, role: f.role.value } }); render(); }
+  catch (e) {
+    const msg = (e.data && e.data.error === 'user_not_found') ? t('user_not_found') : (e.data && e.data.error || e.message);
+    document.getElementById('ws-add-msg').innerHTML = `<div class="msg error">${esc(msg)}</div>`;
+  }
+  return false;
+}
+async function wsRemoveMember(wsId, userId) { await api(`/workspaces/${wsId}/members/${userId}`, { method: 'DELETE' }).catch(() => {}); render(); }
+async function wsAttach(ev, wsId) {
+  ev.preventDefault();
+  try { await api(`/workspaces/${wsId}/attach`, { body: { project_id: Number(ev.target.project_id.value) } }); render(); } catch (e) {}
+  return false;
 }
 
 // ---------- Router ----------
@@ -667,6 +729,8 @@ const routes = {
   'board': () => pageBoard(),
   'skills': () => pageSkills(),
   'skilluser': (id) => pageSkillUser(id),
+  'workspaces': () => pageWorkspaces(),
+  'workspace': (id) => pageWorkspaceDetail(id),
   'admin': (tab) => pageAdmin(tab),
 };
 
@@ -714,6 +778,8 @@ async function render() {
   if (of) of.addEventListener('submit', submitOpp);
   const rvf = document.getElementById('review-form');
   if (rvf) rvf.addEventListener('submit', submitReview);
+  const wcf = document.getElementById('ws-create');
+  if (wcf) wcf.addEventListener('submit', submitWsCreate);
   document.getElementById('engine-note').textContent = t('disclaimer');
 }
 

@@ -46,6 +46,10 @@ const STR = {
     no_profile_yet: 'أنشئ ملفك المهني من الأسفل لتحصل على مطابقات', reviews: 'التقييمات', add_review: 'أضف تقييمك', rating: 'التقييم (1-5)',
     community_reviews_note: 'تقييمات مجتمعية من مستخدمي المنصة — ليست توثيقًا لتعاملات مالية', close_opp: 'إغلاق الفرصة', reopen_opp: 'إعادة فتح',
     matching_method: 'مطابقة حتمية بحسب تقاطع المهارات — لا ادعاء AI', view_profile: 'عرض الملف', no_opps: 'لا فرص مفتوحة بعد — انشر أول فرصة', no_profiles: 'لا ملفات بعد — كن أول من ينشئ ملفه',
+    workspaces: 'مساحات العمل', new_workspace: 'مساحة عمل جديدة', workspace_name: 'اسم المساحة', members: 'الأعضاء', add_member: 'أضف عضوًا',
+    member_email: 'بريد العضو (مسجل بالمنصة)', role_owner: 'مالك', role_admin: 'مشرف', role_member: 'عضو', attach_project: 'أنقل مشروعًا للمساحة',
+    workspace_projects: 'مشاريع المساحة', no_workspaces: 'لا مساحات عمل بعد — أنشئ أول مساحة', user_not_found: 'هذا البريد غير مسجل بالمنصة',
+    email_off_note: 'إشعارات البريد الخارجي غير مفعّلة: تحتاج مفاتيح SMTP من لوحة الإدارة ← الإعدادات (smtp_host, smtp_port, smtp_user, smtp_from). إشعاراتك داخل المنصة تعمل الآن.',
   },
   en: {
     tagline: 'Your Idea. Your Business. Your Future.',
@@ -91,6 +95,10 @@ const STR = {
     no_profile_yet: 'Create your profile below to get matches', reviews: 'Reviews', add_review: 'Add your review', rating: 'Rating (1-5)',
     community_reviews_note: 'Community reviews from platform users - not verified transactions', close_opp: 'Close', reopen_opp: 'Reopen',
     matching_method: 'Deterministic matching by skill overlap - no AI claims', view_profile: 'View profile', no_opps: 'No open opportunities yet - post the first one', no_profiles: 'No profiles yet - be the first',
+    workspaces: 'Workspaces', new_workspace: 'New workspace', workspace_name: 'Workspace name', members: 'Members', add_member: 'Add member',
+    member_email: 'Member email (registered)', role_owner: 'Owner', role_admin: 'Admin', role_member: 'Member', attach_project: 'Attach a project',
+    workspace_projects: 'Workspace projects', no_workspaces: 'No workspaces yet - create the first one', user_not_found: 'This email is not registered',
+    email_off_note: 'External email notifications are not configured: the admin sets SMTP keys in Admin - Settings (smtp_host, smtp_port, smtp_user, smtp_from). In-app notifications work now.',
   }
 };
 const t = (k) => (STR[state.lang] && STR[state.lang][k]) || k;
@@ -127,6 +135,7 @@ function renderNav() {
     items.push(`<a href="#/crm" data-r="crm">${t('crm')}</a>`);
     items.push(`<a href="#/documents" data-r="documents">${t('documents')}</a>`);
     items.push(`<a href="#/skills" data-r="skills">${t('skills')}</a>`);
+    items.push(`<a href="#/workspaces" data-r="workspaces">${t('workspaces')}</a>`);
     items.push(`<a href="#/projects" data-r="projects">${t('my_projects')}</a>`);
     items.push(`<a href="#/pricing" data-r="pricing">${t('pricing')}</a>`);
     items.push(`<a href="#/support" data-r="support">${t('support')}</a>`);

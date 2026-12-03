@@ -1,7 +1,7 @@
 // Core app routes: catalog, generation, projects, tasks, notifications, support
 const express = require('express');
 const db = require('../db');
-const { requireAuth, activePlan, creditBalance, addCredits, audit, rateLimit } = require('../lib/auth');
+const { requireAuth, activePlan, creditBalance, addCredits, audit, rateLimit, getSetting } = require('../lib/auth');
 const gen = require('../lib/generators');
 const router = express.Router();
 
@@ -94,6 +94,60 @@ router.put('/documents/:id', requireAuth, (req, res) => {
 });
 router.delete('/documents/:id', requireAuth, (req, res) => {
   db.prepare('DELETE FROM documents WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+// Workspaces (P9): multi-tenant orgs on the existing organizations/org_members schema
+function orgRole(orgId, userId) {
+  const r = db.prepare('SELECT role FROM org_members WHERE org_id=? AND user_id=?').get(orgId, userId);
+  return r ? r.role : null;
+}
+router.get('/workspaces', requireAuth, (req, res) => {
+  const items = db.prepare(`SELECT o.id, o.name, o.created_at, m.role,
+    (SELECT COUNT(*) FROM org_members WHERE org_id=o.id) AS member_count,
+    (SELECT COUNT(*) FROM business_projects WHERE org_id=o.id) AS project_count
+    FROM organizations o JOIN org_members m ON m.org_id=o.id WHERE m.user_id=? ORDER BY o.created_at DESC`).all(req.user.id);
+  res.json({ items });
+});
+router.post('/workspaces', requireAuth, (req, res) => {
+  const name = String((req.body || {}).name || '').trim().slice(0, 100);
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  const info = db.prepare('INSERT INTO organizations (owner_id, name) VALUES (?,?)').run(req.user.id, name);
+  db.prepare("INSERT INTO org_members (org_id, user_id, role) VALUES (?,?,'owner')").run(info.lastInsertRowid, req.user.id);
+  res.json({ ok: true, id: info.lastInsertRowid });
+});
+router.get('/workspaces/:id', requireAuth, (req, res) => {
+  const role = orgRole(req.params.id, req.user.id);
+  if (!role) return res.status(404).json({ error: 'not_found' });
+  const org = db.prepare('SELECT * FROM organizations WHERE id=?').get(req.params.id);
+  const members = db.prepare('SELECT m.user_id, m.role, u.name, u.email FROM org_members m JOIN users u ON u.id=m.user_id WHERE m.org_id=?').all(req.params.id);
+  const projects = db.prepare('SELECT id, title, idea, status, mode, user_id, updated_at FROM business_projects WHERE org_id=? ORDER BY updated_at DESC').all(req.params.id);
+  const myProjects = db.prepare('SELECT id, title FROM business_projects WHERE user_id=? AND org_id IS NULL ORDER BY updated_at DESC').all(req.user.id);
+  res.json({ org, role, members, projects, my_projects: myProjects });
+});
+router.post('/workspaces/:id/members', requireAuth, (req, res) => {
+  const role = orgRole(req.params.id, req.user.id);
+  if (role !== 'owner' && role !== 'admin') return res.status(403).json({ error: 'forbidden' });
+  const email = String((req.body || {}).email || '').trim().toLowerCase();
+  const u = db.prepare("SELECT id, name FROM users WHERE email=? AND status='active'").get(email);
+  if (!u) return res.status(404).json({ error: 'user_not_found' });
+  const role2 = (req.body || {}).role === 'admin' ? 'admin' : 'member';
+  db.prepare('INSERT INTO org_members (org_id, user_id, role) VALUES (?,?,?) ON CONFLICT(org_id, user_id) DO NOTHING').run(req.params.id, u.id, role2);
+  db.prepare('INSERT INTO notifications (user_id, kind, title, body) VALUES (?,?,?,?)').run(u.id, 'workspace', 'أُضفبت إلى مساحة عمل', `تمت إضافتك إلى مساحة عمل #${req.params.id}`);
+  res.json({ ok: true, added: u.name });
+});
+router.delete('/workspaces/:id/members/:userId', requireAuth, (req, res) => {
+  const role = orgRole(req.params.id, req.user.id);
+  if (role !== 'owner' && role !== 'admin') return res.status(403).json({ error: 'forbidden' });
+  if (Number(req.params.userId) === req.user.id && role === 'owner') return res.status(400).json({ error: 'cannot_remove_owner' });
+  db.prepare('DELETE FROM org_members WHERE org_id=? AND user_id=?').run(req.params.id, req.params.userId);
+  res.json({ ok: true });
+});
+router.post('/workspaces/:id/attach', requireAuth, (req, res) => {
+  if (!orgRole(req.params.id, req.user.id)) return res.status(404).json({ error: 'not_found' });
+  const pid = Number((req.body || {}).project_id);
+  const info = db.prepare('UPDATE business_projects SET org_id=? WHERE id=? AND user_id=?').run(req.params.id, pid, req.user.id);
+  if (!info.changes) return res.status(404).json({ error: 'project_not_found' });
   res.json({ ok: true });
 });
 
@@ -355,7 +409,7 @@ router.put('/tasks/:id', requireAuth, (req, res) => {
 });
 
 // Notifications
-router.get('/notifications', requireAuth, (req, res) => res.json({ items: db.prepare('SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50').all(req.user.id) }));
+router.get('/notifications', requireAuth, (req, res) => res.json({ items: db.prepare('SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50').all(req.user.id), email_enabled: Boolean(getSetting('smtp_host', '')) }));
 router.post('/notifications/read', requireAuth, (req, res) => { db.prepare('UPDATE notifications SET read=1 WHERE user_id=?').run(req.user.id); res.json({ ok: true }); });
 
 // Support

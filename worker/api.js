@@ -355,6 +355,65 @@ export async function handleApi(request, env) {
     }
   }
 
+  // ---- workspaces (P9) ----
+  if (path === '/api/workspaces' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const items = await db.all(`SELECT o.id, o.name, o.created_at, m.role,
+      (SELECT COUNT(*) FROM org_members WHERE org_id=o.id) AS member_count,
+      (SELECT COUNT(*) FROM business_projects WHERE org_id=o.id) AS project_count
+      FROM organizations o JOIN org_members m ON m.org_id=o.id WHERE m.user_id=? ORDER BY o.created_at DESC`, user.id);
+    return json({ items });
+  }
+  if (path === '/api/workspaces' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const body = await readBody();
+    const name = String(body.name || '').trim().slice(0, 100);
+    if (!name) return json({ error: 'name_required' }, 400);
+    const info = await db.run('INSERT INTO organizations (owner_id, name) VALUES (?,?)', user.id, name);
+    await db.run("INSERT INTO org_members (org_id, user_id, role) VALUES (?,?,'owner')", info.lastInsertRowid, user.id);
+    return json({ ok: true, id: info.lastInsertRowid });
+  }
+  const wsMatch = path.match(/^\/api\/workspaces\/(\d+)(\/members(\/\d+)?|\/attach)?$/);
+  if (wsMatch) {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const oid = Number(wsMatch[1]);
+    const sub = wsMatch[2] || '';
+    const myRoleRow = await db.get('SELECT role FROM org_members WHERE org_id=? AND user_id=?', oid, user.id);
+    const myRole = myRoleRow ? myRoleRow.role : null;
+    if (!myRole) return json({ error: 'not_found' }, 404);
+    if (!sub && method === 'GET') {
+      const org = await db.get('SELECT * FROM organizations WHERE id=?', oid);
+      const members = await db.all('SELECT m.user_id, m.role, u.name, u.email FROM org_members m JOIN users u ON u.id=m.user_id WHERE m.org_id=?', oid);
+      const projects = await db.all('SELECT id, title, idea, status, mode, user_id, updated_at FROM business_projects WHERE org_id=? ORDER BY updated_at DESC', oid);
+      const myProjects = await db.all('SELECT id, title FROM business_projects WHERE user_id=? AND org_id IS NULL ORDER BY updated_at DESC', user.id);
+      return json({ org, role: myRole, members, projects, my_projects: myProjects });
+    }
+    if (sub === '/members' && method === 'POST') {
+      if (myRole !== 'owner' && myRole !== 'admin') return json({ error: 'forbidden' }, 403);
+      const body = await readBody();
+      const email = String(body.email || '').trim().toLowerCase();
+      const u2 = await db.get("SELECT id, name FROM users WHERE email=? AND status='active'", email);
+      if (!u2) return json({ error: 'user_not_found' }, 404);
+      const role2 = body.role === 'admin' ? 'admin' : 'member';
+      await db.run('INSERT INTO org_members (org_id, user_id, role) VALUES (?,?,?) ON CONFLICT(org_id, user_id) DO NOTHING', oid, u2.id, role2);
+      await db.run('INSERT INTO notifications (user_id, kind, title, body) VALUES (?,?,?,?)', u2.id, 'workspace', 'أُضفبت إلى مساحة عمل', `تمت إضافتك إلى مساحة عمل #${oid}`);
+      return json({ ok: true, added: u2.name });
+    }
+    const memberDel = sub.match(/^\/members\/(\d+)$/);
+    if (memberDel && method === 'DELETE') {
+      if (myRole !== 'owner' && myRole !== 'admin') return json({ error: 'forbidden' }, 403);
+      if (Number(memberDel[1]) === user.id && myRole === 'owner') return json({ error: 'cannot_remove_owner' }, 400);
+      await db.run('DELETE FROM org_members WHERE org_id=? AND user_id=?', oid, Number(memberDel[1]));
+      return json({ ok: true });
+    }
+    if (sub === '/attach' && method === 'POST') {
+      const body = await readBody();
+      const info = await db.run('UPDATE business_projects SET org_id=? WHERE id=? AND user_id=?', oid, Number(body.project_id), user.id);
+      if (!info.changes) return json({ error: 'project_not_found' }, 404);
+      return json({ ok: true });
+    }
+  }
+
   // ---- skills economy (P8) ----
   if (path === '/api/skills/profile/me' && method === 'GET') {
     if (!user) return json({ error: 'auth_required' }, 401);
@@ -526,7 +585,7 @@ export async function handleApi(request, env) {
   // ---- notifications ----
   if (path === '/api/notifications' && method === 'GET') {
     if (!user) return json({ error: 'auth_required' }, 401);
-    return json({ items: await db.all('SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50', user.id) });
+    return json({ items: await db.all('SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50', user.id), email_enabled: Boolean(await auth.getSetting(db, 'smtp_host', '')) });
   }
   if (path === '/api/notifications/read' && method === 'POST') {
     if (!user) return json({ error: 'auth_required' }, 401);
