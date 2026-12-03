@@ -131,6 +131,26 @@ router.post('/advisor/message', requireAuth, rateLimit({ windowMs: 60000, max: 1
   }
 });
 
+// Multi-agent board (P7): CEO/CFO/CMO/COO coordinated analysis - recommendations only
+const board = require('../lib/board');
+router.post('/board/run', requireAuth, rateLimit({ windowMs: 60000, max: 6, keyFn: r => String(r.user.id) }), async (req, res) => {
+  const plan = activePlan(req.user.id);
+  if (plan.generations_limit >= 0 && usageToday(req.user.id) >= plan.generations_limit) return res.status(402).json({ error: 'limit_reached', plan: plan.code, limit: plan.generations_limit });
+  if (creditBalance(req.user.id) <= 0) return res.status(402).json({ error: 'no_credits' });
+  const b = req.body || {};
+  const lang = (b.lang || req.user.preferred_lang || 'ar') === 'en' ? 'en' : 'ar';
+  const input = {};
+  ['business', 'stage', 'challenge', 'market', 'notes'].forEach(k => { if (b.input && b.input[k]) input[k] = String(b.input[k]).slice(0, 500); });
+  if (!input.business) return res.status(400).json({ error: 'missing_field', field: 'business' });
+  const chatFn = ai.aiEnabled() ? (msgs, maxTokens) => ai.chat(msgs, { maxTokens }) : null;
+  const out = await board.runBoard(input, lang, chatFn);
+  addCredits(req.user.id, -1, 'board');
+  db.prepare('INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,?,1)').run(req.user.id, 'mode', 'board');
+  const result = { title: (lang === 'ar' ? 'مجلس الإدارة: ' : 'Board of Agents: ') + input.business.slice(0, 60), sections: out.sections, engine: out.engine, generated_at: new Date().toISOString() };
+  db.prepare('INSERT INTO saved_tools (user_id, tool_code, title, input, output) VALUES (?,?,?,?,?)').run(req.user.id, 'board', result.title, JSON.stringify(input), JSON.stringify(result));
+  res.json({ ok: true, result, remaining_credits: creditBalance(req.user.id) });
+});
+
 router.get('/crm', requireAuth, (req, res) => {
   const contacts = db.prepare('SELECT * FROM crm_contacts WHERE user_id=? ORDER BY updated_at DESC LIMIT 300').all(req.user.id);
   const today = new Date().toISOString().slice(0, 10);

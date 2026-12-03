@@ -35,6 +35,8 @@ const STR = {
     sender: 'اسمك / شركتك', client: 'اسم العميل', scope: 'نطاق العمل', need: 'احتياج العميل', timeline: 'المدة / خطة التنفيذ', cost: 'التكلفة', why: 'لماذا أنت (نقاط القوة)',
     items: 'البنود', items_hint: 'كل سطر: الوصف | الكمية | سعر الوحدة', validity: 'صلاحية العرض', payment_terms: 'شروط الدفع', duration: 'مدة العقد', ref: 'رقم مرجعي (اختياري)',
     no_documents: 'لا مستندات بعد — ولّد أول مستند', save_edits: 'حفظ التعديلات', open_doc: 'فتح', edit_source_hint: 'عدّل النص مباشرة ثم احفظ التعديلات', my_documents: 'مستنداتي',
+    board: 'مجلس الإدارة الذكي', board_sub: 'أربعة أعضاء مجلس (CEO، CFO، CMO، COO) يحللون نشاطك بتسلسل منسّق ويصدرون قرارًا موحدًا — توصيات استشارية فقط، لا إجراءات تنفيذية', run_board: 'اجمع المجلس',
+    business_name: 'نشاطك / فكرتك', stage: 'المرحلة الحالية', challenge: 'أكبر تحدٍ الآن', market: 'السوق', extra_notes: 'معلومات إضافية (أرقام، ميزانية…)',
   },
   en: {
     tagline: 'Your Idea. Your Business. Your Future.',
@@ -69,6 +71,8 @@ const STR = {
     sender: 'Your name / company', client: 'Client name', scope: 'Scope of work', need: 'Client need', timeline: 'Timeline / plan', cost: 'Cost', why: 'Why you (strengths)',
     items: 'Items', items_hint: 'Each line: description | qty | unit price', validity: 'Offer validity', payment_terms: 'Payment terms', duration: 'Contract duration', ref: 'Reference no. (optional)',
     no_documents: 'No documents yet - generate your first one', save_edits: 'Save edits', open_doc: 'Open', edit_source_hint: 'Edit the text directly, then save', my_documents: 'My documents',
+    board: 'AI Board of Agents', board_sub: 'Four board members (CEO, CFO, CMO, COO) analyze your business in a coordinated sequence and issue a unified decision - advisory recommendations only, nothing is executed', run_board: 'Convene the board',
+    business_name: 'Your business / idea', stage: 'Current stage', challenge: 'Biggest challenge now', market: 'Market', extra_notes: 'Extra info (figures, budget...)',
   }
 };
 const t = (k) => (STR[state.lang] && STR[state.lang][k]) || k;
@@ -100,6 +104,7 @@ function renderNav() {
     items.push(`<a href="#/modes" data-r="modes">${t('modes_title')}</a>`);
     items.push(`<a href="#/tools" data-r="tools">${t('tools')}</a>`);
     items.push(`<a href="#/advisor" data-r="advisor">${t('advisor')}</a>`);
+    items.push(`<a href="#/board" data-r="board">${t('board')}</a>`);
     items.push(`<a href="#/finance" data-r="finance">${t('finance')}</a>`);
     items.push(`<a href="#/crm" data-r="crm">${t('crm')}</a>`);
     items.push(`<a href="#/documents" data-r="documents">${t('documents')}</a>`);

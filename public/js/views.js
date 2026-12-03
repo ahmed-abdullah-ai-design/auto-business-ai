@@ -212,6 +212,42 @@ async function submitFinance(ev) {
 }
 async function deleteFinance(id) { await api(`/finance/${id}`, { method: 'DELETE' }).catch(() => {}); render(); }
 
+// ---------- Multi-agent board (P7) ----------
+async function pageBoard() {
+  if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
+  return `<div class="toolbar"><h2>${t('board')}</h2></div>
+  <p class="muted">${t('board_sub')}</p>
+  <form class="card" id="board-form" style="max-width:none">
+    <div class="grid cols2">
+      <div style="grid-column:1/-1"><label>${t('business_name')} *</label><textarea name="business" rows="2" required></textarea></div>
+      <div><label>${t('stage')}</label><input name="stage"></div>
+      <div><label>${t('market')}</label><input name="market"></div>
+      <div style="grid-column:1/-1"><label>${t('challenge')}</label><input name="challenge"></div>
+      <div style="grid-column:1/-1"><label>${t('extra_notes')}</label><textarea name="notes" rows="2"></textarea></div>
+    </div>
+    <div id="board-msg" style="margin-top:10px"></div>
+    <button class="btn" style="margin-top:12px" type="submit">${t('run_board')}</button>
+  </form>
+  <div id="board-result"></div>`;
+}
+async function submitBoard(ev) {
+  ev.preventDefault(); const f = ev.target, msg = document.getElementById('board-msg'), out = document.getElementById('board-result');
+  const input = {};
+  ['business', 'stage', 'challenge', 'market', 'notes'].forEach(k => { if (f.elements[k].value.trim()) input[k] = f.elements[k].value.trim(); });
+  msg.innerHTML = ''; out.innerHTML = ''; f.querySelector('button').disabled = true;
+  try {
+    const d = await api('/board/run', { body: { input, lang: state.lang } });
+    state.lastResult = d.result;
+    out.innerHTML = resultActionsHTML() + `<div class="result" id="result-box">${resultHTML(d.result)}</div>`;
+    msg.innerHTML = `<div class="msg ok">${t('saved')} · ${t('credits')}: ${d.remaining_credits}</div>`;
+    refreshMe();
+  } catch (e) {
+    const code = e.data && e.data.error;
+    msg.innerHTML = `<div class="msg error">${code === 'limit_reached' || code === 'no_credits' ? t('upgrade_needed') : code === 'auth_required' ? t('login_first') : esc(code || e.message)}</div>`;
+  } finally { f.querySelector('button').disabled = false; }
+  return false;
+}
+
 // ---------- Document center (P6) ----------
 const DOC_FIELDS = {
   proposal: ['sender', 'client', 'need', 'scope', 'timeline', 'cost', 'currency', 'why'],
@@ -480,6 +516,7 @@ const routes = {
   'finance': () => pageFinance(),
   'crm': () => pageCrm(),
   'documents': () => pageDocuments(),
+  'board': () => pageBoard(),
   'admin': (tab) => pageAdmin(tab),
 };
 
@@ -519,6 +556,8 @@ async function render() {
   if (cf) cf.addEventListener('submit', submitCrm);
   const df = document.getElementById('doc-form');
   if (df) df.addEventListener('submit', submitDoc);
+  const bf = document.getElementById('board-form');
+  if (bf) bf.addEventListener('submit', submitBoard);
   document.getElementById('engine-note').textContent = t('disclaimer');
 }
 

@@ -5,6 +5,7 @@ import * as auth from './authw.js';
 import * as aiw from './aiw.js';
 import reg from '../lib/registry.js';
 import docgen from '../lib/docgen.js';
+import board from '../lib/board.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -194,6 +195,31 @@ export async function handleApi(request, env) {
     } catch (e) {
       return json({ error: 'advisor_unavailable', detail: String(e.message || e).slice(0, 150) }, 502);
     }
+  }
+
+  // ---- multi-agent board (P7): CEO/CFO/CMO/COO coordinated analysis - recommendations only ----
+  if (path === '/api/board/run' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    if (auth.rateLimited(`board:${user.id}`, 60000, 6)) return json({ error: 'rate_limited' }, 429);
+    const plan = await auth.activePlan(db, user.id);
+    if (plan.generations_limit >= 0) {
+      const used = (await db.get(`SELECT COUNT(*) c FROM ai_usage WHERE user_id=? AND date(created_at)=date('now')`, user.id)).c;
+      if (used >= plan.generations_limit) return json({ error: 'limit_reached', plan: plan.code, limit: plan.generations_limit }, 402);
+    }
+    if ((await auth.creditBalance(db, user.id)) <= 0) return json({ error: 'no_credits' }, 402);
+    const body = await readBody();
+    const lang = (body.lang || user.preferred_lang || 'ar') === 'en' ? 'en' : 'ar';
+    const input = {};
+    ['business', 'stage', 'challenge', 'market', 'notes'].forEach((k) => { if (body.input && body.input[k]) input[k] = String(body.input[k]).slice(0, 500); });
+    if (!input.business) return json({ error: 'missing_field', field: 'business' }, 400);
+    const aiOn = await aiw.aiEnabled(db, env);
+    const chatFn = aiOn ? async (msgs, maxTokens) => { const cfg = await aiw.aiConfig(db, env); return aiw.chat(cfg, msgs, { maxTokens }); } : null;
+    const out = await board.runBoard(input, lang, chatFn);
+    await auth.addCredits(db, user.id, -1, 'board');
+    await db.run('INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,?,1)', user.id, 'mode', 'board');
+    const result = { title: (lang === 'ar' ? 'مجلس الإدارة: ' : 'Board of Agents: ') + input.business.slice(0, 60), sections: out.sections, engine: out.engine, generated_at: new Date().toISOString() };
+    await db.run('INSERT INTO saved_tools (user_id, tool_code, title, input, output) VALUES (?,?,?,?,?)', user.id, 'board', result.title, JSON.stringify(input), JSON.stringify(result));
+    return json({ ok: true, result, remaining_credits: await auth.creditBalance(db, user.id) });
   }
 
   // ---- CRM & sales (real user-entered data only) ----
