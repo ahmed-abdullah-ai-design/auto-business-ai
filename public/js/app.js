@@ -26,6 +26,7 @@ const STR = {
     settings: 'الإعدادات', users: 'المستخدمون', payments: 'المدفوعات', audit: 'سجل التدقيق', stats: 'إحصاءات', plans_admin: 'الخطط',
     approve: 'تأكيد الدفع', reject: 'رفض', refund: 'استرداد', reply: 'رد', close: 'إغلاق',
     edit: 'تعديل', edit_done: 'تم التعديل', copy: 'نسخ', copied: 'اتنسخ', download: 'تحميل', print_pdf: 'طباعة / PDF',
+    advisor: 'المستشار الذكي', advisor_sub: 'اسأل عن فكرتك أو مشروعك — الإجابات من الذكاء الاصطناعي الحقيقي وبتخص رصيدك', advisor_setup: 'المستشار غير مفعّل بعد: يحتاج مفتاح ذكاء اصطناعي (الإدارة ← الإعدادات ← ai_api_key). باقي الأدوات تعمل بالمحرك المحلي.', advisor_down: 'المستشار مشغول حاليًا (ضغط على مزوّد الذكاء). جرّب بعد قليل.', type_message: 'اكتب رسالتك…',
     add_task: 'أضف مهمة', due_date: 'تاريخ الاستحقاق', no_items: 'لا يوجد عناصر بعد', profile: 'الملف الشخصي', country: 'البلد', city: 'المدينة', currency: 'العملة', send: 'إرسال', open_thread: 'عرض المحادثة',
   },
   en: {
@@ -52,6 +53,7 @@ const STR = {
     settings: 'Settings', users: 'Users', payments: 'Payments', audit: 'Audit log', stats: 'Stats', plans_admin: 'Plans',
     approve: 'Approve payment', reject: 'Reject', refund: 'Refund', reply: 'Reply', close: 'Close',
     edit: 'Edit', edit_done: 'Done editing', copy: 'Copy', copied: 'Copied', download: 'Download', print_pdf: 'Print / PDF',
+    advisor: 'AI Advisor', advisor_sub: 'Ask about your idea or business - answers come from real AI and use your credits', advisor_setup: 'The advisor is not configured yet: it needs an AI key (Admin - Settings - ai_api_key). All other tools work on the local engine.', advisor_down: 'The advisor is busy right now (provider demand). Try again shortly.', type_message: 'Type your message…',
     add_task: 'Add task', due_date: 'Due date', no_items: 'Nothing here yet', profile: 'Profile', country: 'Country', city: 'City', currency: 'Currency', send: 'Send', open_thread: 'Open conversation',
   }
 };
@@ -83,6 +85,7 @@ function renderNav() {
     items.push(`<a href="#/dash" data-r="dash">${t('dashboard')}</a>`);
     items.push(`<a href="#/modes" data-r="modes">${t('modes_title')}</a>`);
     items.push(`<a href="#/tools" data-r="tools">${t('tools')}</a>`);
+    items.push(`<a href="#/advisor" data-r="advisor">${t('advisor')}</a>`);
     items.push(`<a href="#/projects" data-r="projects">${t('my_projects')}</a>`);
     items.push(`<a href="#/pricing" data-r="pricing">${t('pricing')}</a>`);
     items.push(`<a href="#/support" data-r="support">${t('support')}</a>`);

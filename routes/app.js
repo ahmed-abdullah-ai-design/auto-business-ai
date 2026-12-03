@@ -46,6 +46,40 @@ router.post('/generate/mode/:code', requireAuth, rateLimit({ windowMs: 60000, ma
 });
 
 // Projects CRUD
+const ai = require('../lib/ai');
+
+router.get('/advisor/messages', requireAuth, (req, res) => {
+  const items = db.prepare('SELECT id, role, message, created_at FROM ai_conversations WHERE user_id=? ORDER BY id DESC LIMIT 50').all(req.user.id);
+  res.json({ items: items.reverse(), ai: ai.aiEnabled() });
+});
+router.post('/advisor/message', requireAuth, rateLimit({ windowMs: 60000, max: 15, keyFn: r => String(r.user.id) }), async (req, res) => {
+  const message = String((req.body || {}).message || '').trim().slice(0, 2000);
+  if (!message) return res.status(400).json({ error: 'message_required' });
+  const lang = ((req.body || {}).lang || req.user.preferred_lang || 'ar') === 'en' ? 'en' : 'ar';
+  if (!ai.aiEnabled()) return res.status(503).json({ error: 'advisor_setup_required', detail: 'AI_API_KEY not configured' });
+  const { creditBalance, addCredits } = require('../lib/auth');
+  if (creditBalance(req.user.id) <= 0) return res.status(402).json({ error: 'no_credits' });
+  db.prepare('INSERT INTO ai_conversations (user_id, role, message) VALUES (?,?,?)').run(req.user.id, 'user', message);
+  const projects = db.prepare('SELECT title, idea, status FROM business_projects WHERE user_id=? ORDER BY updated_at DESC LIMIT 5').all(req.user.id);
+  const saved = db.prepare('SELECT title, tool_code FROM saved_tools WHERE user_id=? ORDER BY created_at DESC LIMIT 5').all(req.user.id);
+  const openTasks = db.prepare('SELECT title, due_date FROM tasks WHERE user_id=? AND done=0 ORDER BY due_date LIMIT 5').all(req.user.id);
+  const history = db.prepare('SELECT role, message FROM ai_conversations WHERE user_id=? ORDER BY id DESC LIMIT 11').all(req.user.id).reverse();
+  const sys = (lang === 'ar'
+    ? 'أنت مستشار أعمال ذكي داخل منصة AUTO BUSINESS AI. أجب بالعربية بشكل عملي ومحدد وقابل للتنفيذ. استخدم سياق المستخدم عندما يكون مفيدًا. لا تعد بأرباح ولا تختلق أرقام سوق؛ وضّح الافتراضات.'
+    : 'You are the AI business advisor inside AUTO BUSINESS AI. Answer in English, practical, specific, actionable. Use the user context when helpful. Never promise profits or invent market figures; state assumptions.')
+    + `\nUser context: name=${req.user.name || ''}, projects=${JSON.stringify(projects)}, recent_work=${JSON.stringify(saved)}, open_tasks=${JSON.stringify(openTasks)}`;
+  try {
+    const reply = await ai.chat([{ role: 'system', content: sys }, ...history.map(m => ({ role: m.role, content: m.message }))], { maxTokens: 1200 });
+    if (!reply) throw new Error('empty reply from provider');
+    db.prepare('INSERT INTO ai_conversations (user_id, role, message) VALUES (?,?,?)').run(req.user.id, 'assistant', reply);
+    addCredits(req.user.id, -1, 'advisor');
+    db.prepare("INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,'advisor',1)").run(req.user.id, 'advisor');
+    res.json({ ok: true, reply, engine: 'ai', remaining_credits: creditBalance(req.user.id) });
+  } catch (e) {
+    res.status(502).json({ error: 'advisor_unavailable', detail: String(e.message || e).slice(0, 150) });
+  }
+});
+
 router.get('/projects', requireAuth, (req, res) => {
   res.json({ projects: db.prepare('SELECT id,title,idea,mode,status,country,city,industry,currency,created_at,updated_at FROM business_projects WHERE user_id=? ORDER BY updated_at DESC').all(req.user.id) });
 });

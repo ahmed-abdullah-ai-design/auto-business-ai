@@ -67,6 +67,48 @@ async function submitReply(ev) {
   return false;
 }
 
+
+function bubbleHTML(m) {
+  const mine = m.role === 'user';
+  return `<div style="display:flex;${mine ? 'justify-content:flex-start' : 'justify-content:flex-end'};margin:6px 0">
+    <div class="card" style="max-width:85%;padding:10px 14px;margin:0;${mine ? 'border-color:var(--gold2)' : 'background:var(--panel2)'}">
+      <p style="margin:0;white-space:pre-wrap">${esc(m.message)}</p>
+      <div class="muted" style="font-size:.68rem;margin-top:4px">${mine ? '' : t('advisor') + ' · '}${esc((m.created_at || '').slice(0, 16))}</div>
+    </div></div>`;
+}
+async function pageAdvisor() {
+  if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
+  const data = await api('/advisor/messages').catch(() => ({ items: [], ai: false }));
+  const setup = data.ai === false ? `<div class="msg error">${t('advisor_setup')}</div>` : '';
+  return `<div class="toolbar"><h2>${t('advisor')}</h2></div>
+  <p class="muted">${t('advisor_sub')}</p>${setup}
+  <div id="advisor-thread">${(data.items || []).map(bubbleHTML).join('') || `<p class="muted">${t('no_items')}</p>`}</div>
+  <form class="card" id="advisor-form" style="display:flex;gap:8px;margin-top:12px">
+    <textarea name="message" rows="2" required placeholder="${t('type_message')}" style="flex:1"></textarea>
+    <button class="btn" type="submit">${t('send')}</button>
+  </form>
+  <div id="advisor-msg"></div>`;
+}
+async function submitAdvisor(ev) {
+  ev.preventDefault(); const f = ev.target;
+  const msg = f.message.value.trim(); if (!msg) return false;
+  const thread = document.getElementById('advisor-thread'), out = document.getElementById('advisor-msg');
+  const btn = f.querySelector('button'); btn.disabled = true; out.innerHTML = '';
+  thread.insertAdjacentHTML('beforeend', bubbleHTML({ role: 'user', message: msg, created_at: new Date().toISOString() }));
+  f.message.value = '';
+  thread.scrollIntoView({ block: 'end' });
+  try {
+    const d = await api('/advisor/message', { body: { message: msg, lang: state.lang } });
+    thread.insertAdjacentHTML('beforeend', bubbleHTML({ role: 'assistant', message: d.reply, created_at: new Date().toISOString() }));
+    refreshMe();
+  } catch (e) {
+    const code = e.data && e.data.error;
+    out.innerHTML = `<div class="msg error">${code === 'advisor_setup_required' ? t('advisor_setup') : code === 'no_credits' ? t('upgrade_needed') : code === 'advisor_unavailable' ? t('advisor_down') : esc(e.message)}</div>`;
+  } finally { btn.disabled = false; }
+  thread.scrollIntoView({ block: 'end' });
+  return false;
+}
+
 async function pageProfile() {
   const u = state.user;
   if (!u) return `<div class="card"><p>${t('login_first')}</p></div>`;
@@ -204,6 +246,7 @@ const routes = {
   'ticket': (id) => pageTicket(id),
   'notifications': () => pageNotifications(),
   'profile': () => pageProfile(),
+  'advisor': () => pageAdvisor(),
   'admin': (tab) => pageAdmin(tab),
 };
 
@@ -235,6 +278,8 @@ async function render() {
   if (rf) rf.addEventListener('submit', submitReply);
   const pf = document.getElementById('profile-form');
   if (pf) pf.addEventListener('submit', saveProfile);
+  const vf = document.getElementById('advisor-form');
+  if (vf) vf.addEventListener('submit', submitAdvisor);
   document.getElementById('engine-note').textContent = t('disclaimer');
 }
 

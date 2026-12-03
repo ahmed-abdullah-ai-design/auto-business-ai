@@ -158,6 +158,43 @@ export async function handleApi(request, env) {
     }
   }
 
+  // ---- AI business advisor ----
+  if (path === '/api/advisor/messages' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const items = await db.all('SELECT id, role, message, created_at FROM ai_conversations WHERE user_id=? ORDER BY id DESC LIMIT 50', user.id);
+    return json({ items: items.reverse(), ai: await aiw.aiEnabled(db, env) });
+  }
+  if (path === '/api/advisor/message' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    if (auth.rateLimited(`adv:${user.id}`, 60000, 15)) return json({ error: 'rate_limited' }, 429);
+    const body = await readBody();
+    const message = String(body.message || '').trim().slice(0, 2000);
+    if (!message) return json({ error: 'message_required' }, 400);
+    const lang = (body.lang || user.preferred_lang || 'ar') === 'en' ? 'en' : 'ar';
+    if (!(await aiw.aiEnabled(db, env))) return json({ error: 'advisor_setup_required', detail: 'AI_API_KEY not configured' }, 503);
+    if ((await auth.creditBalance(db, user.id)) <= 0) return json({ error: 'no_credits' }, 402);
+    await db.run('INSERT INTO ai_conversations (user_id, role, message) VALUES (?,?,?)', user.id, 'user', message);
+    const projects = await db.all('SELECT title, idea, status FROM business_projects WHERE user_id=? ORDER BY updated_at DESC LIMIT 5', user.id);
+    const saved = await db.all('SELECT title, tool_code FROM saved_tools WHERE user_id=? ORDER BY created_at DESC LIMIT 5', user.id);
+    const openTasks = await db.all('SELECT title, due_date FROM tasks WHERE user_id=? AND done=0 ORDER BY due_date LIMIT 5', user.id);
+    const history = (await db.all('SELECT role, message FROM ai_conversations WHERE user_id=? ORDER BY id DESC LIMIT 11', user.id)).reverse();
+    const sys = (lang === 'ar'
+      ? 'أنت مستشار أعمال ذكي داخل منصة AUTO BUSINESS AI. أجب بالعربية بشكل عملي ومحدد وقابل للتنفيذ. استخدم سياق المستخدم (مشاريعه ومهامه) عندما يكون مفيدًا. لا تعد بأرباح ولا تختلق أرقام سوق؛ وضّح الافتراضات.'
+      : 'You are the AI business advisor inside AUTO BUSINESS AI. Answer in English, practical, specific, actionable. Use the user context (projects, tasks) when helpful. Never promise profits or invent market figures; state assumptions.')
+      + `\nUser context: name=${user.name || ''}, plan=${user.plan_code || 'free'}, projects=${JSON.stringify(projects)}, recent_work=${JSON.stringify(saved)}, open_tasks=${JSON.stringify(openTasks)}`;
+    try {
+      const cfg = await aiw.aiConfig(db, env);
+      const reply = await aiw.chat(cfg, [{ role: 'system', content: sys }, ...history.map((m) => ({ role: m.role, content: m.message }))], { maxTokens: 1200 });
+      if (!reply) throw new Error('empty reply from provider');
+      await db.run('INSERT INTO ai_conversations (user_id, role, message) VALUES (?,?,?)', user.id, 'assistant', reply);
+      await auth.addCredits(db, user.id, -1, 'advisor');
+      await db.run("INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,'advisor',1)", user.id, 'advisor');
+      return json({ ok: true, reply, engine: 'ai', remaining_credits: await auth.creditBalance(db, user.id) });
+    } catch (e) {
+      return json({ error: 'advisor_unavailable', detail: String(e.message || e).slice(0, 150) }, 502);
+    }
+  }
+
   // ---- projects ----
   if (path === '/api/projects' && method === 'GET') {
     if (!user) return json({ error: 'auth_required' }, 401);
