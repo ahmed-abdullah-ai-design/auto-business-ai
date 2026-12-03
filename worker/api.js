@@ -4,6 +4,7 @@ import { makeDb } from './dbw.js';
 import * as auth from './authw.js';
 import * as aiw from './aiw.js';
 import reg from '../lib/registry.js';
+import docgen from '../lib/docgen.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -266,6 +267,65 @@ export async function handleApi(request, env) {
     if (!user) return json({ error: 'auth_required' }, 401);
     await db.run('DELETE FROM finance_entries WHERE id=? AND user_id=?', Number(finMatch[1]), user.id);
     return json({ ok: true });
+  }
+
+  // ---- document center (P6): proposals / quotations / contracts ----
+  if (path === '/api/documents' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    return json({ items: await db.all('SELECT id, kind, title, engine, created_at, updated_at FROM documents WHERE user_id=? ORDER BY updated_at DESC LIMIT 100', user.id) });
+  }
+  if (path === '/api/documents/generate' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    if (auth.rateLimited(`doc:${user.id}`, 60000, 20)) return json({ error: 'rate_limited' }, 429);
+    const body = await readBody();
+    const kind = ['proposal', 'quotation', 'contract'].includes(body.kind) ? body.kind : null;
+    if (!kind) return json({ error: 'bad_kind' }, 400);
+    const plan = await auth.activePlan(db, user.id);
+    if (plan.tools_limit >= 0) {
+      const used = (await db.get(`SELECT COUNT(*) c FROM ai_usage WHERE user_id=? AND date(created_at)=date('now')`, user.id)).c;
+      if (used >= plan.tools_limit) return json({ error: 'limit_reached', plan: plan.code, limit: plan.tools_limit }, 402);
+    }
+    if ((await auth.creditBalance(db, user.id)) <= 0) return json({ error: 'no_credits' }, 402);
+    const lang = (body.lang || user.preferred_lang || 'ar') === 'en' ? 'en' : 'ar';
+    const input = typeof body.input === 'object' && body.input ? body.input : {};
+    let md = docgen.renderDocument(kind, input, lang);
+    let engine = 'local';
+    if (await aiw.aiEnabled(db, env)) {
+      try {
+        const cfg = await aiw.aiConfig(db, env);
+        const sys = lang === 'ar' ? 'أنت محرر عقود وعروض أعمال محترف. حسّن الصياغة بالعربية مع الحفاظ على كل الأرقام والحقائق كما هي دون زيادة. أعد المستند كاملًا بصيغة Markdown.' : 'You are a professional business document editor. Improve the wording in English while keeping every number and fact exactly as given. Return the full document in Markdown.';
+        const polished = await aiw.chat(cfg, [{ role: 'system', content: sys }, { role: 'user', content: md }], { maxTokens: 2500 });
+        if (polished) { md = polished; engine = 'ai'; }
+      } catch (e) { /* keep local document */ }
+    }
+    const title = docgen.docTitle(kind, input, lang);
+    const info = await db.run('INSERT INTO documents (user_id, kind, title, input, content_md, engine) VALUES (?,?,?,?,?,?)',
+      user.id, kind, title, JSON.stringify(input).slice(0, 4000), md, engine);
+    await auth.addCredits(db, user.id, -1, `doc:${kind}`);
+    await db.run('INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,?,1)', user.id, 'doc', kind);
+    return json({ ok: true, id: info.lastInsertRowid, title, content_md: md, engine, remaining_credits: await auth.creditBalance(db, user.id) });
+  }
+  const docMatch = path.match(/^\/api\/documents\/(\d+)$/);
+  if (docMatch) {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const did = Number(docMatch[1]);
+    if (method === 'GET') {
+      const d = await db.get('SELECT * FROM documents WHERE id=? AND user_id=?', did, user.id);
+      if (!d) return json({ error: 'not_found' }, 404);
+      return json({ document: d });
+    }
+    if (method === 'PUT') {
+      const body = await readBody();
+      const content = String(body.content_md || '').slice(0, 20000);
+      if (!content.trim()) return json({ error: 'content_required' }, 400);
+      await db.run(`UPDATE documents SET title=COALESCE(?,title), content_md=?, updated_at=datetime('now') WHERE id=? AND user_id=?`,
+        body.title ? String(body.title).slice(0, 200) : null, content, did, user.id);
+      return json({ ok: true });
+    }
+    if (method === 'DELETE') {
+      await db.run('DELETE FROM documents WHERE id=? AND user_id=?', did, user.id);
+      return json({ ok: true });
+    }
   }
 
   // ---- projects ----

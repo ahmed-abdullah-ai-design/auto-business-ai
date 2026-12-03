@@ -30,6 +30,11 @@ const STR = {
     finance: 'المالية', revenue: 'الإيرادات', expenses: 'المصاريف', net_profit: 'صافي الربح', add_entry: 'أضف قيدًا', kind: 'النوع', amount: 'المبلغ', category: 'البند', note: 'ملاحظة', date: 'التاريخ', monthly: 'آخر 6 شهور', no_entries: 'لا قيود بعد — أضف أول قيد من واقع عملك', break_even: 'نقطة التعادل الشهرية = المصاريف الشهرية ÷ هامش الربح لكل عملية',
     advisor: 'المستشار الذكي', advisor_sub: 'اسأل عن فكرتك أو مشروعك — الإجابات من الذكاء الاصطناعي الحقيقي وبتخص رصيدك', advisor_setup: 'المستشار غير مفعّل بعد: يحتاج مفتاح ذكاء اصطناعي (الإدارة ← الإعدادات ← ai_api_key). باقي الأدوات تعمل بالمحرك المحلي.', advisor_down: 'المستشار مشغول حاليًا (ضغط على مزوّد الذكاء). جرّب بعد قليل.', type_message: 'اكتب رسالتك…',
     add_task: 'أضف مهمة', due_date: 'تاريخ الاستحقاق', no_items: 'لا يوجد عناصر بعد', profile: 'الملف الشخصي', country: 'البلد', city: 'المدينة', currency: 'العملة', send: 'إرسال', open_thread: 'عرض المحادثة',
+    documents: 'مركز المستندات', doc_sub: 'عروض عمل وعروض أسعار وعقود من بياناتك — تتولد، تتعدل، وتتطبع', new_document: 'مستند جديد', doc_kind: 'نوع المستند',
+    kind_proposal: 'عرض عمل / مقترح', kind_quotation: 'عرض سعر', kind_contract: 'عقد خدمات',
+    sender: 'اسمك / شركتك', client: 'اسم العميل', scope: 'نطاق العمل', need: 'احتياج العميل', timeline: 'المدة / خطة التنفيذ', cost: 'التكلفة', why: 'لماذا أنت (نقاط القوة)',
+    items: 'البنود', items_hint: 'كل سطر: الوصف | الكمية | سعر الوحدة', validity: 'صلاحية العرض', payment_terms: 'شروط الدفع', duration: 'مدة العقد', ref: 'رقم مرجعي (اختياري)',
+    no_documents: 'لا مستندات بعد — ولّد أول مستند', save_edits: 'حفظ التعديلات', open_doc: 'فتح', edit_source_hint: 'عدّل النص مباشرة ثم احفظ التعديلات', my_documents: 'مستنداتي',
   },
   en: {
     tagline: 'Your Idea. Your Business. Your Future.',
@@ -59,6 +64,11 @@ const STR = {
     finance: 'Finance', revenue: 'Revenue', expenses: 'Expenses', net_profit: 'Net profit', add_entry: 'Add entry', kind: 'Type', amount: 'Amount', category: 'Category', note: 'Note', date: 'Date', monthly: 'Last 6 months', no_entries: 'No entries yet - add your first real one', break_even: 'Monthly break-even = monthly expenses ÷ profit margin per sale',
     advisor: 'AI Advisor', advisor_sub: 'Ask about your idea or business - answers come from real AI and use your credits', advisor_setup: 'The advisor is not configured yet: it needs an AI key (Admin - Settings - ai_api_key). All other tools work on the local engine.', advisor_down: 'The advisor is busy right now (provider demand). Try again shortly.', type_message: 'Type your message…',
     add_task: 'Add task', due_date: 'Due date', no_items: 'Nothing here yet', profile: 'Profile', country: 'Country', city: 'City', currency: 'Currency', send: 'Send', open_thread: 'Open conversation',
+    documents: 'Document Center', doc_sub: 'Proposals, quotations and contracts built from your data - generate, edit and print', new_document: 'New document', doc_kind: 'Document type',
+    kind_proposal: 'Business proposal', kind_quotation: 'Quotation', kind_contract: 'Service contract',
+    sender: 'Your name / company', client: 'Client name', scope: 'Scope of work', need: 'Client need', timeline: 'Timeline / plan', cost: 'Cost', why: 'Why you (strengths)',
+    items: 'Items', items_hint: 'Each line: description | qty | unit price', validity: 'Offer validity', payment_terms: 'Payment terms', duration: 'Contract duration', ref: 'Reference no. (optional)',
+    no_documents: 'No documents yet - generate your first one', save_edits: 'Save edits', open_doc: 'Open', edit_source_hint: 'Edit the text directly, then save', my_documents: 'My documents',
   }
 };
 const t = (k) => (STR[state.lang] && STR[state.lang][k]) || k;
@@ -92,6 +102,7 @@ function renderNav() {
     items.push(`<a href="#/advisor" data-r="advisor">${t('advisor')}</a>`);
     items.push(`<a href="#/finance" data-r="finance">${t('finance')}</a>`);
     items.push(`<a href="#/crm" data-r="crm">${t('crm')}</a>`);
+    items.push(`<a href="#/documents" data-r="documents">${t('documents')}</a>`);
     items.push(`<a href="#/projects" data-r="projects">${t('my_projects')}</a>`);
     items.push(`<a href="#/pricing" data-r="pricing">${t('pricing')}</a>`);
     items.push(`<a href="#/support" data-r="support">${t('support')}</a>`);
@@ -178,6 +189,47 @@ function downloadResult() {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+// Minimal Markdown renderer for documents (headings, bold, bullets, tables, quotes)
+function mdToHTML(md) {
+  const lines = String(md || '').split('\n');
+  let h = '', inList = false, inTable = false;
+  const inline = (s) => esc(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  const closeBlocks = () => { if (inList) { h += '</ul>'; inList = false; } if (inTable) { h += '</tbody></table>'; inTable = false; } };
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    if (!line.trim()) { closeBlocks(); continue; }
+    if (/^\|(.+)\|$/.test(line)) {
+      const cells = line.slice(1, -1).split('|').map(c => c.trim());
+      if (cells.every(c => /^:?-{2,}:?$/.test(c))) continue;
+      if (!inTable) { closeBlocks(); h += '<table class="data"><tbody>'; inTable = true; }
+      h += '<tr>' + cells.map(c => `<td>${inline(c)}</td>`).join('') + '</tr>';
+      continue;
+    }
+    if (line.startsWith('### ')) { closeBlocks(); h += `<h4>${inline(line.slice(4))}</h4>`; continue; }
+    if (line.startsWith('## ')) { closeBlocks(); h += `<h3>${inline(line.slice(3))}</h3>`; continue; }
+    if (line.startsWith('# ')) { closeBlocks(); h += `<h2>${inline(line.slice(2))}</h2>`; continue; }
+    if (line.startsWith('> ')) { closeBlocks(); h += `<p class="muted" style="font-size:.82rem;border-inline-start:3px solid var(--gold);padding-inline-start:10px">${inline(line.slice(2))}</p>`; continue; }
+    if (line.startsWith('- ')) { if (inTable) { h += '</tbody></table>'; inTable = false; } if (!inList) { h += '<ul>'; inList = true; } h += `<li>${inline(line.slice(2))}</li>`; continue; }
+    closeBlocks(); h += `<p>${inline(line)}</p>`;
+  }
+  closeBlocks();
+  return h;
+}
+
+// Business Model Canvas: render the 9 sections as a visual grid
+function bmcHTML(r) {
+  let h = `<h3>${esc(r.title)}</h3><div class="muted" style="font-size:.78rem;margin-bottom:8px">${r.engine === 'ai' ? t('engine_ai') : t('engine_local')} · ${esc((r.generated_at || '').slice(0, 19).replace('T', ' '))}</div>`;
+  h += '<div class="bmc-grid">';
+  for (const s of (r.sections || [])) {
+    h += `<div class="bmc-cell"><h4>${esc(s.heading)}</h4>`;
+    if (s.text) h += `<p>${esc(s.text)}</p>`;
+    if (s.points) h += `<ul>${s.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`;
+    h += '</div>';
+  }
+  h += `</div><p class="muted" style="margin-top:14px;font-size:.8rem">${t('disclaimer')}</p>`;
+  return h;
+}
+
 function resultActionsHTML() {
   return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px">
     <button class="btn ghost sm" onclick="toggleEditResult(this)">${t('edit')}</button>
@@ -197,7 +249,8 @@ async function submitGen(entry, kind, ev) {
   try {
     const data = await api(`/generate/${kind}/${entry.code}`, { body: { input, lang: state.lang } });
     state.lastResult = data.result;
-    out.innerHTML = resultActionsHTML() + `<div class="result" id="result-box">${resultHTML(data.result)}</div>`;
+    const rendered = entry.code === 'business-model-canvas' ? bmcHTML(data.result) : resultHTML(data.result);
+    out.innerHTML = resultActionsHTML() + `<div class="result" id="result-box">${rendered}</div>`;
     msg.innerHTML = `<div class="msg ok">${t('saved')} · ${t('credits')}: ${data.remaining_credits}</div>`;
     refreshMe();
   } catch (e) {

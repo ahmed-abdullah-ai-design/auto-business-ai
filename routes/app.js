@@ -45,8 +45,59 @@ router.post('/generate/mode/:code', requireAuth, rateLimit({ windowMs: 60000, ma
   try { await handleGenerate(req, res, entry, 'mode'); } catch (e) { res.status(500).json({ error: 'generation_failed', detail: String(e.message || e).slice(0, 200) }); }
 });
 
-// Projects CRUD
+// Document center (P6): proposals / quotations / contracts from the user's own inputs
+const docgen = require('../lib/docgen');
 const ai = require('../lib/ai');
+
+const DOC_KINDS = ['proposal', 'quotation', 'contract'];
+
+router.get('/documents', requireAuth, (req, res) => {
+  res.json({ items: db.prepare('SELECT id, kind, title, engine, created_at, updated_at FROM documents WHERE user_id=? ORDER BY updated_at DESC LIMIT 100').all(req.user.id) });
+});
+router.post('/documents/generate', requireAuth, rateLimit({ windowMs: 60000, max: 20, keyFn: r => String(r.user.id) }), async (req, res) => {
+  const b = req.body || {};
+  const kind = DOC_KINDS.includes(b.kind) ? b.kind : null;
+  if (!kind) return res.status(400).json({ error: 'bad_kind' });
+  const plan = activePlan(req.user.id);
+  if (plan.tools_limit >= 0 && usageToday(req.user.id) >= plan.tools_limit) return res.status(402).json({ error: 'limit_reached', plan: plan.code, limit: plan.tools_limit });
+  if (creditBalance(req.user.id) <= 0) return res.status(402).json({ error: 'no_credits' });
+  const lang = (b.lang || req.user.preferred_lang || 'ar') === 'en' ? 'en' : 'ar';
+  const input = typeof b.input === 'object' && b.input ? b.input : {};
+  let md = docgen.renderDocument(kind, input, lang);
+  let engine = 'local';
+  if (ai.aiEnabled()) {
+    try {
+      const sys = lang === 'ar' ? 'أنت محرر عقود وعروض أعمال محترف. حسّن الصياغة بالعربية مع الحفاظ على كل الأرقام والحقائق كما هي دون زيادة. أعد المستند كاملًا بصيغة Markdown.' : 'You are a professional business document editor. Improve the wording in English while keeping every number and fact exactly as given. Return the full document in Markdown.';
+      const polished = await ai.chat([{ role: 'system', content: sys }, { role: 'user', content: md }], { maxTokens: 2500 });
+      if (polished) { md = polished; engine = 'ai'; }
+    } catch (e) { /* keep local document; engine stays local */ }
+  }
+  const title = docgen.docTitle(kind, input, lang);
+  const info = db.prepare('INSERT INTO documents (user_id, kind, title, input, content_md, engine) VALUES (?,?,?,?,?,?)')
+    .run(req.user.id, kind, title, JSON.stringify(input).slice(0, 4000), md, engine);
+  addCredits(req.user.id, -1, `doc:${kind}`);
+  db.prepare('INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,?,1)').run(req.user.id, 'doc', kind);
+  res.json({ ok: true, id: info.lastInsertRowid, title, content_md: md, engine, remaining_credits: creditBalance(req.user.id) });
+});
+router.get('/documents/:id', requireAuth, (req, res) => {
+  const d = db.prepare('SELECT * FROM documents WHERE id=? AND user_id=?').get(req.params.id, req.user.id);
+  if (!d) return res.status(404).json({ error: 'not_found' });
+  res.json({ document: d });
+});
+router.put('/documents/:id', requireAuth, (req, res) => {
+  const b = req.body || {};
+  const content = String(b.content_md || '').slice(0, 20000);
+  if (!content.trim()) return res.status(400).json({ error: 'content_required' });
+  db.prepare(`UPDATE documents SET title=COALESCE(?,title), content_md=?, updated_at=datetime('now') WHERE id=? AND user_id=?`)
+    .run(b.title ? String(b.title).slice(0, 200) : null, content, req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+router.delete('/documents/:id', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM documents WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+// Projects CRUD
 
 router.get('/advisor/messages', requireAuth, (req, res) => {
   const items = db.prepare('SELECT id, role, message, created_at FROM ai_conversations WHERE user_id=? ORDER BY id DESC LIMIT 50').all(req.user.id);

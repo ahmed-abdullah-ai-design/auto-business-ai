@@ -212,6 +212,133 @@ async function submitFinance(ev) {
 }
 async function deleteFinance(id) { await api(`/finance/${id}`, { method: 'DELETE' }).catch(() => {}); render(); }
 
+// ---------- Document center (P6) ----------
+const DOC_FIELDS = {
+  proposal: ['sender', 'client', 'need', 'scope', 'timeline', 'cost', 'currency', 'why'],
+  quotation: ['sender', 'client', 'ref', 'items', 'currency', 'validity', 'payment_terms', 'note'],
+  contract: ['sender', 'client', 'scope', 'duration', 'payment_terms', 'currency'],
+};
+const DOC_TEXTAREA = ['need', 'scope', 'timeline', 'why', 'items', 'note'];
+function docFormFields(kind) {
+  return DOC_FIELDS[kind].map(k => {
+    const hint = k === 'items' ? ` placeholder="${t('items_hint')}"` : '';
+    const lbl = `<label>${t(k === 'note' ? 'note' : k)}</label>`;
+    return DOC_TEXTAREA.includes(k)
+      ? `<div style="grid-column:1/-1">${lbl}<textarea name="${k}" rows="${k === 'items' ? 4 : 3}"${hint}></textarea></div>`
+      : `<div>${lbl}<input name="${k}"></div>`;
+  }).join('');
+}
+async function pageDocuments() {
+  if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
+  const { items } = await api('/documents').catch(() => ({ items: [] }));
+  const kindLabels = { proposal: t('kind_proposal'), quotation: t('kind_quotation'), contract: t('kind_contract') };
+  return `<div class="toolbar"><h2>${t('documents')}</h2></div>
+  <p class="muted">${t('doc_sub')}</p>
+  <h3 class="section-title">${t('new_document')}</h3>
+  <form class="card" id="doc-form" style="max-width:none">
+    <label>${t('doc_kind')}</label>
+    <select name="kind" id="doc-kind" onchange="renderDocFields(this.value)">
+      <option value="proposal">${kindLabels.proposal}</option>
+      <option value="quotation">${kindLabels.quotation}</option>
+      <option value="contract">${kindLabels.contract}</option>
+    </select>
+    <div class="grid cols2" id="doc-fields" style="margin-top:12px">${docFormFields('proposal')}</div>
+    <div id="doc-msg" style="margin-top:10px"></div>
+    <button class="btn" style="margin-top:12px" type="submit">${t('generate')}</button>
+  </form>
+  <div id="doc-result"></div>
+  <h3 class="section-title">${t('my_documents')}</h3>
+  <div class="card">${(items || []).map(d => `
+    <div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);flex-wrap:wrap">
+      <span class="badge gold">${kindLabels[d.kind] || esc(d.kind)}</span>
+      <strong>${esc(d.title)}</strong>
+      ${d.engine === 'ai' ? `<span class="badge ok">${t('engine_ai')}</span>` : ''}
+      <span class="muted" style="font-size:.75rem;margin-inline-start:auto">${esc(d.updated_at)}</span>
+      <button class="btn ghost sm" onclick="openDocument(${d.id})">${t('open_doc')}</button>
+      <button class="btn bad sm" onclick="deleteDocument(${d.id})">✕</button>
+    </div>`).join('') || `<p class="muted">${t('no_documents')}</p>`}</div>`;
+}
+function renderDocFields(kind) { document.getElementById('doc-fields').innerHTML = docFormFields(kind); }
+function docActionsHTML(id) {
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px">
+    <button class="btn ghost sm" onclick="toggleEditDocument(${id}, this)">${t('edit')}</button>
+    <button class="btn ghost sm" onclick="copyDocument(this)">${t('copy')}</button>
+    <button class="btn ghost sm" onclick="downloadDocument()">${t('download')}</button>
+    <button class="btn ghost sm" onclick="window.print()">${t('print_pdf')}</button>
+  </div>`;
+}
+function showDocument(id, title, md, engine) {
+  state.lastDoc = { id, title, md };
+  document.getElementById('doc-result').innerHTML = `<h3 class="section-title">${esc(title)}</h3>
+    <div class="muted" style="font-size:.78rem">${engine === 'ai' ? t('engine_ai') : t('engine_local')}</div>
+    ${docActionsHTML(id)}
+    <div id="doc-edit-area"></div>
+    <div class="result" id="doc-view">${mdToHTML(md)}</div>`;
+  document.getElementById('doc-result').scrollIntoView({ block: 'start' });
+}
+async function submitDoc(ev) {
+  ev.preventDefault(); const f = ev.target, msg = document.getElementById('doc-msg');
+  const input = {};
+  (DOC_FIELDS[f.kind.value] || []).forEach(k => { const el = f.elements[k]; if (el && el.value !== '') input[k] = el.value; });
+  msg.innerHTML = ''; f.querySelector('button').disabled = true;
+  try {
+    const d = await api('/documents/generate', { body: { kind: f.kind.value, input, lang: state.lang } });
+    showDocument(d.id, d.title, d.content_md, d.engine);
+    msg.innerHTML = `<div class="msg ok">${t('saved')} · ${t('credits')}: ${d.remaining_credits}</div>`;
+    refreshMe();
+  } catch (e) {
+    const code = e.data && e.data.error;
+    msg.innerHTML = `<div class="msg error">${code === 'limit_reached' || code === 'no_credits' ? t('upgrade_needed') : code === 'auth_required' ? t('login_first') : esc(code || e.message)}</div>`;
+  } finally { f.querySelector('button').disabled = false; }
+  return false;
+}
+async function openDocument(id) {
+  try {
+    const { document: d } = await api(`/documents/${id}`);
+    showDocument(d.id, d.title, d.content_md, d.engine);
+  } catch (e) { alert(esc(e.message)); }
+}
+function toggleEditDocument(id, btn) {
+  const area = document.getElementById('doc-edit-area'), view = document.getElementById('doc-view');
+  if (!area || !state.lastDoc) return;
+  if (area.innerHTML) { // cancel edit view
+    area.innerHTML = ''; view.style.display = ''; btn.textContent = t('edit');
+    return;
+  }
+  view.style.display = 'none';
+  area.innerHTML = `<p class="muted" style="font-size:.8rem">${t('edit_source_hint')}</p>
+    <textarea id="doc-editor" rows="18" style="width:100%;direction:${state.lang === 'ar' ? 'rtl' : 'ltr'}">${esc(state.lastDoc.md)}</textarea>
+    <button class="btn sm" style="margin-top:8px" onclick="saveDocument(${id}, this)">${t('save_edits')}</button>
+    <div id="doc-save-msg"></div>`;
+  btn.textContent = t('edit_done');
+}
+async function saveDocument(id, btn) {
+  const md = document.getElementById('doc-editor').value;
+  btn.disabled = true;
+  try {
+    await api(`/documents/${id}`, { method: 'PUT', body: { content_md: md } });
+    state.lastDoc.md = md;
+    render();
+    setTimeout(() => openDocument(id), 50);
+  } catch (e) {
+    document.getElementById('doc-save-msg').innerHTML = `<div class="msg error">${esc(e.message)}</div>`;
+  } finally { btn.disabled = false; }
+}
+async function deleteDocument(id) { await api(`/documents/${id}`, { method: 'DELETE' }).catch(() => {}); render(); }
+function copyDocument(btn) {
+  if (!state.lastDoc) return;
+  navigator.clipboard.writeText(state.lastDoc.md).then(() => { btn.textContent = t('copied'); setTimeout(() => btn.textContent = t('copy'), 1500); });
+}
+function downloadDocument() {
+  if (!state.lastDoc) return;
+  const blob = new Blob([state.lastDoc.md], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (state.lastDoc.title || 'document').replace(/[^\w\u0600-\u06FF]+/g, '-').slice(0, 60) + '.md';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 async function pageProfile() {
   const u = state.user;
   if (!u) return `<div class="card"><p>${t('login_first')}</p></div>`;
@@ -352,6 +479,7 @@ const routes = {
   'advisor': () => pageAdvisor(),
   'finance': () => pageFinance(),
   'crm': () => pageCrm(),
+  'documents': () => pageDocuments(),
   'admin': (tab) => pageAdmin(tab),
 };
 
@@ -389,6 +517,8 @@ async function render() {
   if (ff) ff.addEventListener('submit', submitFinance);
   const cf = document.getElementById('crm-form');
   if (cf) cf.addEventListener('submit', submitCrm);
+  const df = document.getElementById('doc-form');
+  if (df) df.addEventListener('submit', submitDoc);
   document.getElementById('engine-note').textContent = t('disclaimer');
 }
 

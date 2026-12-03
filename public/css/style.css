@@ -77,3 +77,12 @@ table.data th { color: var(--muted); font-weight: 600; }
   #topbar { gap: 8px; }
   main { padding: 16px 10px 50px; }
 }
+
+/* P6: Business Model Canvas grid + document center */
+.bmc-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top: 10px; }
+.bmc-cell { background: var(--panel2, var(--panel)); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+.bmc-cell h4 { margin: 0 0 6px; font-size: .9rem; color: var(--gold); }
+.bmc-cell p, .bmc-cell li { color: var(--muted); font-size: .84rem; line-height: 1.6; }
+.bmc-cell ul { padding-inline-start: 16px; margin: 0; }
+#doc-editor { background: var(--panel); color: inherit; border: 1px solid var(--gold); border-radius: var(--radius); padding: 10px; font-family: inherit; font-size: .9rem; }
+@media print { #nav, #auth-area, header, .btn, form, .section-title a { display: none !important; } }
