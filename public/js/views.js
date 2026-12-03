@@ -1,17 +1,26 @@
 // Views: dashboard, projects, support, admin + router bootstrap
 async function pageDashboard() {
   const u = state.user;
-  const [projects, usage, tasksRes] = await Promise.all([
+  const [projects, usage, tasksRes, fin] = await Promise.all([
     api('/projects').catch(() => ({ projects: [] })),
     api('/auth/me').catch(() => u),
     api('/tasks').catch(() => ({ tasks: [] })),
+    api('/finance').catch(() => ({ totals: { revenue: 0, expenses: 0, net: 0 } })),
   ]);
+  const cur = u.currency || '';
+  const ftl = fin.totals || { revenue: 0, expenses: 0, net: 0 };
   return `
   <div class="toolbar"><h2>${t('welcome')}, ${esc(u.name || u.email)} 👋</h2><a class="btn" href="#/modes">${t('new_business')}</a></div>
   <div class="grid cols3">
     <div class="card dash-stat"><div class="num">${esc(u.plan.code)}</div><div class="muted">${t('plan')}</div></div>
     <div class="card dash-stat"><div class="num">${u.credits}</div><div class="muted">${t('credits')}</div></div>
     <div class="card dash-stat"><div class="num">${projects.projects.length}</div><div class="muted">${t('my_projects')}</div></div>
+  </div>
+  <h2 class="section-title"><a href="#/finance" style="color:inherit;text-decoration:none">${t('finance')} ←</a></h2>
+  <div class="grid cols3">
+    <div class="card dash-stat"><div class="num" style="color:var(--ok);font-size:1.1rem">${fmtMoney(ftl.revenue, cur)}</div><div class="muted">${t('revenue')}</div></div>
+    <div class="card dash-stat"><div class="num" style="color:var(--bad);font-size:1.1rem">${fmtMoney(ftl.expenses, cur)}</div><div class="muted">${t('expenses')}</div></div>
+    <div class="card dash-stat"><div class="num" style="font-size:1.1rem">${fmtMoney(ftl.net, cur)}</div><div class="muted">${t('net_profit')}</div></div>
   </div>
   <h2 class="section-title">${t('my_projects')}</h2>
   <div class="grid cols3">${projects.projects.slice(0, 6).map(p => `
@@ -108,6 +117,52 @@ async function submitAdvisor(ev) {
   thread.scrollIntoView({ block: 'end' });
   return false;
 }
+
+
+function fmtMoney(n, cur) { return `${Number(n || 0).toLocaleString('en', { maximumFractionDigits: 2 })} ${cur || ''}`.trim(); }
+async function pageFinance() {
+  if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
+  const data = await api('/finance').catch(() => ({ entries: [], totals: { revenue: 0, expenses: 0, net: 0 }, monthly: [] }));
+  const cur = state.user.currency || '';
+  const tl = data.totals || { revenue: 0, expenses: 0, net: 0 };
+  return `<div class="toolbar"><h2>${t('finance')}</h2></div>
+  <div class="grid cols3">
+    <div class="card dash-stat"><div class="num" style="color:var(--ok)">${fmtMoney(tl.revenue, cur)}</div><div class="muted">${t('revenue')}</div></div>
+    <div class="card dash-stat"><div class="num" style="color:var(--bad)">${fmtMoney(tl.expenses, cur)}</div><div class="muted">${t('expenses')}</div></div>
+    <div class="card dash-stat"><div class="num">${fmtMoney(tl.net, cur)}</div><div class="muted">${t('net_profit')}</div></div>
+  </div>
+  <p class="muted" style="font-size:.8rem">${t('break_even')}</p>
+  <h3 class="section-title">${t('add_entry')}</h3>
+  <form class="card" id="finance-form" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+    <div><label>${t('kind')}</label><select name="kind"><option value="revenue">${t('revenue')}</option><option value="expense">${t('expenses')}</option></select></div>
+    <div><label>${t('amount')}</label><input name="amount" type="number" min="0.01" step="0.01" required style="width:120px"></div>
+    <div><label>${t('category')}</label><input name="category" style="width:140px"></div>
+    <div><label>${t('date')}</label><input name="entry_date" type="date"></div>
+    <div style="flex:1;min-width:160px"><label>${t('note')}</label><input name="note"></div>
+    <button class="btn sm" type="submit">${t('add_entry')}</button>
+  </form>
+  <div id="finance-msg"></div>
+  <h3 class="section-title">${t('monthly')}</h3>
+  <div class="card">${data.monthly.length ? `<table class="data"><tr><th>${t('date')}</th><th>${t('revenue')}</th><th>${t('expenses')}</th><th>${t('net_profit')}</th></tr>${data.monthly.map(m => `<tr><td>${esc(m.month)}</td><td>${fmtMoney(m.revenue, cur)}</td><td>${fmtMoney(m.expenses, cur)}</td><td>${fmtMoney(m.revenue - m.expenses, cur)}</td></tr>`).join('')}</table>` : `<p class="muted">${t('no_entries')}</p>`}</div>
+  <div class="card" style="margin-top:12px">${(data.entries || []).map(e => `
+    <div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)">
+      <span class="badge ${e.kind === 'revenue' ? 'ok' : 'bad'}">${e.kind === 'revenue' ? t('revenue') : t('expenses')}</span>
+      <strong>${fmtMoney(e.amount, cur)}</strong>
+      <span>${esc(e.category)}</span>
+      ${e.note ? `<span class="muted" style="font-size:.82rem">${esc(e.note)}</span>` : ''}
+      <span class="muted" style="font-size:.75rem;margin-inline-start:auto">${esc(e.entry_date)}</span>
+      <button class="btn bad sm" onclick="deleteFinance(${e.id})">✕</button>
+    </div>`).join('') || `<p class="muted">${t('no_entries')}</p>`}</div>`;
+}
+async function submitFinance(ev) {
+  ev.preventDefault(); const f = ev.target;
+  try {
+    await api('/finance', { body: { kind: f.kind.value, amount: Number(f.amount.value), category: f.category.value, note: f.note.value, entry_date: f.entry_date.value || undefined } });
+    render();
+  } catch (e) { document.getElementById('finance-msg').innerHTML = `<div class="msg error">${esc(e.message)}</div>`; }
+  return false;
+}
+async function deleteFinance(id) { await api(`/finance/${id}`, { method: 'DELETE' }).catch(() => {}); render(); }
 
 async function pageProfile() {
   const u = state.user;
@@ -247,6 +302,7 @@ const routes = {
   'notifications': () => pageNotifications(),
   'profile': () => pageProfile(),
   'advisor': () => pageAdvisor(),
+  'finance': () => pageFinance(),
   'admin': (tab) => pageAdmin(tab),
 };
 
@@ -280,6 +336,8 @@ async function render() {
   if (pf) pf.addEventListener('submit', saveProfile);
   const vf = document.getElementById('advisor-form');
   if (vf) vf.addEventListener('submit', submitAdvisor);
+  const ff = document.getElementById('finance-form');
+  if (ff) ff.addEventListener('submit', submitFinance);
   document.getElementById('engine-note').textContent = t('disclaimer');
 }
 

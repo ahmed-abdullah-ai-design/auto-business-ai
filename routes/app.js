@@ -80,6 +80,30 @@ router.post('/advisor/message', requireAuth, rateLimit({ windowMs: 60000, max: 1
   }
 });
 
+router.get('/finance', requireAuth, (req, res) => {
+  const month = req.query.month;
+  const entries = month
+    ? db.prepare("SELECT * FROM finance_entries WHERE user_id=? AND strftime('%Y-%m', entry_date)=? ORDER BY entry_date DESC, id DESC LIMIT 200").all(req.user.id, month)
+    : db.prepare('SELECT * FROM finance_entries WHERE user_id=? ORDER BY entry_date DESC, id DESC LIMIT 200').all(req.user.id);
+  const totals = db.prepare("SELECT COALESCE(SUM(CASE WHEN kind='revenue' THEN amount END),0) AS revenue, COALESCE(SUM(CASE WHEN kind='expense' THEN amount END),0) AS expenses FROM finance_entries WHERE user_id=?").get(req.user.id);
+  const monthly = db.prepare("SELECT strftime('%Y-%m', entry_date) AS month, COALESCE(SUM(CASE WHEN kind='revenue' THEN amount END),0) AS revenue, COALESCE(SUM(CASE WHEN kind='expense' THEN amount END),0) AS expenses FROM finance_entries WHERE user_id=? GROUP BY 1 ORDER BY 1 DESC LIMIT 6").all(req.user.id);
+  res.json({ entries, totals: { ...totals, net: totals.revenue - totals.expenses }, monthly: monthly.reverse() });
+});
+router.post('/finance', requireAuth, (req, res) => {
+  const b = req.body || {};
+  const kind = b.kind === 'expense' ? 'expense' : b.kind === 'revenue' ? 'revenue' : null;
+  const amount = Number(b.amount);
+  if (!kind) return res.status(400).json({ error: 'bad_kind' });
+  if (!(amount > 0) || amount > 1e9) return res.status(400).json({ error: 'bad_amount' });
+  const info = db.prepare('INSERT INTO finance_entries (user_id, kind, amount, category, note, entry_date) VALUES (?,?,?,?,?,?)')
+    .run(req.user.id, kind, amount, String(b.category || 'عام').slice(0, 60), String(b.note || '').slice(0, 300), /^\d{4}-\d{2}-\d{2}$/.test(b.entry_date || '') ? b.entry_date : new Date().toISOString().slice(0, 10));
+  res.json({ ok: true, id: info.lastInsertRowid });
+});
+router.delete('/finance/:id', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM finance_entries WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
 router.get('/projects', requireAuth, (req, res) => {
   res.json({ projects: db.prepare('SELECT id,title,idea,mode,status,country,city,industry,currency,created_at,updated_at FROM business_projects WHERE user_id=? ORDER BY updated_at DESC').all(req.user.id) });
 });

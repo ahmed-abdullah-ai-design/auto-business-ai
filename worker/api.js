@@ -195,6 +195,37 @@ export async function handleApi(request, env) {
     }
   }
 
+  // ---- finance (real user-entered data only) ----
+  if (path === '/api/finance' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const url = new URL(request.url);
+    const month = url.searchParams.get('month');
+    const where = month ? 'AND strftime(\'%Y-%m\', entry_date)=?' : '';
+    const entries = month
+      ? await db.all(`SELECT * FROM finance_entries WHERE user_id=? ${where} ORDER BY entry_date DESC, id DESC LIMIT 200`, user.id, month)
+      : await db.all('SELECT * FROM finance_entries WHERE user_id=? ORDER BY entry_date DESC, id DESC LIMIT 200', user.id);
+    const totals = await db.get(`SELECT COALESCE(SUM(CASE WHEN kind='revenue' THEN amount END),0) AS revenue, COALESCE(SUM(CASE WHEN kind='expense' THEN amount END),0) AS expenses FROM finance_entries WHERE user_id=?`, user.id);
+    const monthly = await db.all(`SELECT strftime('%Y-%m', entry_date) AS month, COALESCE(SUM(CASE WHEN kind='revenue' THEN amount END),0) AS revenue, COALESCE(SUM(CASE WHEN kind='expense' THEN amount END),0) AS expenses FROM finance_entries WHERE user_id=? GROUP BY 1 ORDER BY 1 DESC LIMIT 6`, user.id);
+    return json({ entries, totals: { ...totals, net: totals.revenue - totals.expenses }, monthly: monthly.reverse() });
+  }
+  if (path === '/api/finance' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const body = await readBody();
+    const kind = body.kind === 'expense' ? 'expense' : body.kind === 'revenue' ? 'revenue' : null;
+    const amount = Number(body.amount);
+    if (!kind) return json({ error: 'bad_kind' }, 400);
+    if (!(amount > 0) || amount > 1e9) return json({ error: 'bad_amount' }, 400);
+    const info = await db.run('INSERT INTO finance_entries (user_id, kind, amount, category, note, entry_date) VALUES (?,?,?,?,?,?)',
+      user.id, kind, amount, String(body.category || 'عام').slice(0, 60), String(body.note || '').slice(0, 300), /^\d{4}-\d{2}-\d{2}$/.test(body.entry_date || '') ? body.entry_date : new Date().toISOString().slice(0, 10));
+    return json({ ok: true, id: info.lastInsertRowid });
+  }
+  const finMatch = path.match(/^\/api\/finance\/(\d+)$/);
+  if (finMatch && method === 'DELETE') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    await db.run('DELETE FROM finance_entries WHERE id=? AND user_id=?', Number(finMatch[1]), user.id);
+    return json({ ok: true });
+  }
+
   // ---- projects ----
   if (path === '/api/projects' && method === 'GET') {
     if (!user) return json({ error: 'auth_required' }, 401);
