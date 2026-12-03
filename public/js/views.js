@@ -1,9 +1,10 @@
 // Views: dashboard, projects, support, admin + router bootstrap
 async function pageDashboard() {
   const u = state.user;
-  const [projects, usage] = await Promise.all([
+  const [projects, usage, tasksRes] = await Promise.all([
     api('/projects').catch(() => ({ projects: [] })),
     api('/auth/me').catch(() => u),
+    api('/tasks').catch(() => ({ tasks: [] })),
   ]);
   return `
   <div class="toolbar"><h2>${t('welcome')}, ${esc(u.name || u.email)} 👋</h2><a class="btn" href="#/modes">${t('new_business')}</a></div>
@@ -15,7 +16,77 @@ async function pageDashboard() {
   <h2 class="section-title">${t('my_projects')}</h2>
   <div class="grid cols3">${projects.projects.slice(0, 6).map(p => `
     <div class="card"><h3>${esc(p.title)}</h3><p>${esc(p.idea).slice(0, 120)}</p>
-    <div style="margin-top:8px"><span class="badge">${esc(p.status)}</span> <span class="badge">${esc(p.mode)}</span></div></div>`).join('') || `<div class="card"><p class="muted">—</p></div>`}</div>`;
+    <div style="margin-top:8px"><span class="badge">${esc(p.status)}</span> <span class="badge">${esc(p.mode)}</span></div></div>`).join('') || `<div class="card"><p class="muted">—</p></div>`}</div>
+  <h2 class="section-title">${t('tasks')}</h2>
+  <div class="card">
+    <form id="task-form" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <input name="title" required placeholder="${t('add_task')}" style="flex:1;min-width:180px">
+      <input name="due_date" type="date" title="${t('due_date')}">
+      <button class="btn sm" type="submit">${t('add_task')}</button>
+    </form>
+    ${(tasksRes.tasks || []).map(x => `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)">
+      <input type="checkbox" ${x.done ? 'checked' : ''} onchange="toggleTask(${x.id}, this.checked)">
+      <span style="${x.done ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(x.title)}</span>
+      ${x.due_date ? `<span class="muted" style="font-size:.75rem;margin-inline-start:auto">${esc(x.due_date)}</span>` : ''}
+    </div>`).join('') || `<p class="muted">${t('no_items')}</p>`}
+  </div>`;
+}
+async function submitTask(ev) {
+  ev.preventDefault(); const f = ev.target;
+  await api('/tasks', { body: { title: f.title.value, due_date: f.due_date.value || null } }).catch(() => {});
+  render(); return false;
+}
+async function toggleTask(id, done) { await api(`/tasks/${id}`, { method: 'PUT', body: { done: done ? 1 : 0 } }).catch(() => {}); }
+
+async function pageNotifications() {
+  if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
+  const { items } = await api('/notifications').catch(() => ({ items: [] }));
+  setTimeout(async () => { await api('/notifications/read', { body: {} }).catch(() => {}); state.unread = 0; renderNav(); }, 400);
+  return `<div class="toolbar"><h2>${t('notifications')}</h2></div>
+  <div class="card">${(items || []).map(n => `<div style="padding:8px 0;border-bottom:1px solid var(--border);${n.read ? '' : 'font-weight:700'}">
+    <div>${esc(n.title)}</div>${n.body ? `<div class="muted" style="font-size:.85rem">${esc(n.body)}</div>` : ''}
+    <div class="muted" style="font-size:.72rem">${esc(n.created_at)}</div></div>`).join('') || `<p class="muted">${t('no_items')}</p>`}</div>`;
+}
+
+async function pageTicket(id) {
+  const data = await api(`/support/tickets/${id}/messages`);
+  const tk = data.ticket;
+  return `<div class="toolbar"><h2>${esc(tk.subject)}</h2><a class="btn ghost sm" href="#/support">←</a></div>
+  <span class="badge">${esc(tk.status)}</span>
+  <div class="card" style="margin-top:12px">${(data.messages || []).map(m => `
+    <div style="padding:8px 0;border-bottom:1px solid var(--border)">
+      <div class="muted" style="font-size:.75rem">${esc(m.sender_name || '')}${m.sender_role === 'admin' ? ' · ' + t('admin') : ''} · ${esc(m.created_at)}</div>
+      <p style="margin:4px 0 0">${esc(m.body)}</p></div>`).join('') || `<p class="muted">—</p>`}</div>
+  <form class="card" id="reply-form" data-ticket="${tk.id}"><label>${t('reply')}</label><textarea name="body" rows="3" required></textarea>
+  <div id="reply-msg"></div><button class="btn" style="margin-top:12px" type="submit">${t('send')}</button></form>`;
+}
+async function submitReply(ev) {
+  ev.preventDefault(); const f = ev.target;
+  try { await api(`/support/tickets/${f.dataset.ticket}/messages`, { body: { body: f.body.value } }); render(); }
+  catch (e) { document.getElementById('reply-msg').innerHTML = `<div class="msg error">${esc(e.message)}</div>`; }
+  return false;
+}
+
+async function pageProfile() {
+  const u = state.user;
+  if (!u) return `<div class="card"><p>${t('login_first')}</p></div>`;
+  return `<div class="toolbar"><h2>${t('profile')}</h2></div>
+  <form class="card" id="profile-form">
+    <label>${t('name')}</label><input name="name" value="${esc(u.name || '')}">
+    <label>${t('country')}</label><input name="country" value="${esc(u.country || '')}">
+    <label>${t('city')}</label><input name="city" value="${esc(u.city || '')}">
+    <label>${t('currency')}</label><input name="currency" value="${esc(u.currency || '')}">
+    <div id="profile-msg"></div>
+    <button class="btn" style="margin-top:14px" type="submit">${t('save')}</button></form>`;
+}
+async function saveProfile(ev) {
+  ev.preventDefault(); const f = ev.target;
+  try {
+    await api('/auth/me', { method: 'PUT', body: { name: f.name.value, country: f.country.value, city: f.city.value, currency: f.currency.value } });
+    await refreshMe(); renderNav();
+    document.getElementById('profile-msg').innerHTML = `<div class="msg ok">${t('saved')}</div>`;
+  } catch (e) { document.getElementById('profile-msg').innerHTML = `<div class="msg error">${esc(e.message)}</div>`; }
+  return false;
 }
 
 async function pageProjects() {
@@ -42,7 +113,7 @@ async function pageSupport() {
   <div class="card">${kb.articles.length ? kb.articles.map(a => `<details class="faq-item"><summary>${esc(state.lang === 'ar' ? a.title_ar : a.title_en)}</summary><p>${esc(state.lang === 'ar' ? a.body_ar : a.body_en)}</p></details>`).join('') : `<p class="muted">—</p>`}</div>
   ${state.user ? `
   <h3 class="section-title">${t('my_tickets')}</h3>
-  <div class="grid cols2">${tickets.tickets.map(x => `<div class="card"><h3>${esc(x.subject)}</h3><span class="badge">${esc(x.status)}</span></div>`).join('') || `<div class="card"><p class="muted">—</p></div>`}</div>
+  <div class="grid cols2">${tickets.tickets.map(x => `<a class="card" href="#/ticket/${x.id}" style="text-decoration:none;color:inherit"><h3>${esc(x.subject)}</h3><span class="badge">${esc(x.status)}</span> <span class="muted" style="font-size:.78rem">${t('open_thread')} ←</span></a>`).join('') || `<div class="card"><p class="muted">—</p></div>`}</div>
   <h3 class="section-title">${t('new_ticket')}</h3>
   <form class="card" id="ticket-form"><label>${state.lang === 'ar' ? 'الموضوع' : 'Subject'}</label><input name="subject" required>
   <label>${state.lang === 'ar' ? 'الرسالة' : 'Message'}</label><textarea name="body" rows="4" required></textarea>
@@ -130,6 +201,9 @@ const routes = {
   'projects': () => pageProjects(),
   'pricing': () => `<h2>${t('pricing_title')}</h2><div class="grid cols3" style="margin-top:18px">${plansHTML()}</div>`,
   'support': () => pageSupport(),
+  'ticket': (id) => pageTicket(id),
+  'notifications': () => pageNotifications(),
+  'profile': () => pageProfile(),
   'admin': (tab) => pageAdmin(tab),
 };
 
@@ -155,6 +229,12 @@ async function render() {
   }
   const tf = document.getElementById('ticket-form');
   if (tf) tf.addEventListener('submit', submitTicket);
+  const kf = document.getElementById('task-form');
+  if (kf) kf.addEventListener('submit', submitTask);
+  const rf = document.getElementById('reply-form');
+  if (rf) rf.addEventListener('submit', submitReply);
+  const pf = document.getElementById('profile-form');
+  if (pf) pf.addEventListener('submit', saveProfile);
   document.getElementById('engine-note').textContent = t('disclaimer');
 }
 

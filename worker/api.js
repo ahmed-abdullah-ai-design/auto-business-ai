@@ -261,6 +261,13 @@ export async function handleApi(request, env) {
     return json({ ok: true, id: info.lastInsertRowid });
   }
   const ticketMsgMatch = path.match(/^\/api\/support\/tickets\/(\d+)\/messages$/);
+  if (ticketMsgMatch && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const t = await db.get('SELECT * FROM support_tickets WHERE id=?', ticketMsgMatch[1]);
+    if (!t || (t.user_id !== user.id && user.role !== 'admin')) return json({ error: 'not_found' }, 404);
+    const messages = await db.all('SELECT m.id, m.body, m.created_at, u.name AS sender_name, u.role AS sender_role FROM ticket_messages m LEFT JOIN users u ON u.id=m.sender_id WHERE m.ticket_id=? ORDER BY m.created_at', t.id);
+    return json({ ticket: t, messages });
+  }
   if (ticketMsgMatch && method === 'POST') {
     if (!user) return json({ error: 'auth_required' }, 401);
     const t = await db.get('SELECT id FROM support_tickets WHERE id=? AND user_id=?', Number(ticketMsgMatch[1]), user.id);

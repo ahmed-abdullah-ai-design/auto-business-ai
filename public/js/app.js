@@ -26,6 +26,7 @@ const STR = {
     settings: 'الإعدادات', users: 'المستخدمون', payments: 'المدفوعات', audit: 'سجل التدقيق', stats: 'إحصاءات', plans_admin: 'الخطط',
     approve: 'تأكيد الدفع', reject: 'رفض', refund: 'استرداد', reply: 'رد', close: 'إغلاق',
     edit: 'تعديل', edit_done: 'تم التعديل', copy: 'نسخ', copied: 'اتنسخ', download: 'تحميل', print_pdf: 'طباعة / PDF',
+    add_task: 'أضف مهمة', due_date: 'تاريخ الاستحقاق', no_items: 'لا يوجد عناصر بعد', profile: 'الملف الشخصي', country: 'البلد', city: 'المدينة', currency: 'العملة', send: 'إرسال', open_thread: 'عرض المحادثة',
   },
   en: {
     tagline: 'Your Idea. Your Business. Your Future.',
@@ -51,6 +52,7 @@ const STR = {
     settings: 'Settings', users: 'Users', payments: 'Payments', audit: 'Audit log', stats: 'Stats', plans_admin: 'Plans',
     approve: 'Approve payment', reject: 'Reject', refund: 'Refund', reply: 'Reply', close: 'Close',
     edit: 'Edit', edit_done: 'Done editing', copy: 'Copy', copied: 'Copied', download: 'Download', print_pdf: 'Print / PDF',
+    add_task: 'Add task', due_date: 'Due date', no_items: 'Nothing here yet', profile: 'Profile', country: 'Country', city: 'City', currency: 'Currency', send: 'Send', open_thread: 'Open conversation',
   }
 };
 const t = (k) => (STR[state.lang] && STR[state.lang][k]) || k;
@@ -84,6 +86,8 @@ function renderNav() {
     items.push(`<a href="#/projects" data-r="projects">${t('my_projects')}</a>`);
     items.push(`<a href="#/pricing" data-r="pricing">${t('pricing')}</a>`);
     items.push(`<a href="#/support" data-r="support">${t('support')}</a>`);
+    items.push(`<a href="#/notifications" data-r="notifications">🔔${state.unread ? ` <span class="badge gold">${state.unread}</span>` : ''}</a>`);
+    items.push(`<a href="#/profile" data-r="profile">${t('profile')}</a>`);
     if (u.role === 'admin') items.push(`<a href="#/admin" data-r="admin">${t('admin')}</a>`);
   } else {
     items.push(`<a href="#/pricing" data-r="pricing">${t('pricing')}</a>`);
@@ -278,4 +282,8 @@ async function doLogout() { await api('/auth/logout', { body: {} }); state.user 
 
 async function refreshMe() {
   try { state.user = await api('/auth/me'); } catch { state.user = null; }
+  if (state.user) {
+    const n = await api('/notifications').catch(() => ({ items: [] }));
+    state.unread = (n.items || []).filter(i => !i.read).length;
+  } else state.unread = 0;
 }

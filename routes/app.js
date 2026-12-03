@@ -120,6 +120,12 @@ router.post('/support/tickets', requireAuth, (req, res) => {
   db.prepare('INSERT INTO ticket_messages (ticket_id, sender_id, body) VALUES (?,?,?)').run(info.lastInsertRowid, req.user.id, body);
   res.json({ ok: true, id: info.lastInsertRowid });
 });
+router.get('/support/tickets/:id/messages', requireAuth, (req, res) => {
+  const t = db.prepare('SELECT * FROM support_tickets WHERE id=?').get(req.params.id);
+  if (!t || (t.user_id !== req.user.id && req.user.role !== 'admin')) return res.status(404).json({ error: 'not_found' });
+  const messages = db.prepare('SELECT m.id, m.body, m.created_at, u.name AS sender_name, u.role AS sender_role FROM ticket_messages m LEFT JOIN users u ON u.id=m.sender_id WHERE m.ticket_id=? ORDER BY m.created_at').all(t.id);
+  res.json({ ticket: t, messages });
+});
 router.post('/support/tickets/:id/messages', requireAuth, (req, res) => {
   const t = db.prepare('SELECT id FROM support_tickets WHERE id=? AND user_id=?').get(req.params.id, req.user.id);
   if (!t) return res.status(404).json({ error: 'not_found' });
