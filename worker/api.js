@@ -1,0 +1,392 @@
+// AUTO BUSINESS AI - Worker API (Cloudflare Pages Functions / Workers).
+// Ported from the Express routes; same endpoints and behavior, D1-backed.
+import { makeDb } from './dbw.js';
+import * as auth from './authw.js';
+import * as aiw from './aiw.js';
+import reg from '../lib/registry.js';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function json(data, status = 200, extraHeaders) {
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', ...(extraHeaders || {}) };
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+// Local generator runner with optional AI enrichment (worker variant of lib/generators.js runGenerator).
+async function runGenerator(entry, input, lang, db, env) {
+  const result = entry.fn(input || {}, lang);
+  result.engine = 'local';
+  if (await aiw.aiEnabled(db, env)) {
+    try {
+      const cfg = await aiw.aiConfig(db, env);
+      const sys = lang === 'ar' ? 'أنت مستشار أعمال محترف. أجب بالعربية بشكل عملي ومختصر.' : 'You are a professional business consultant. Answer in English, practical and concise.';
+      const userMsg = `${entry.name_en}\nInputs: ${JSON.stringify(input || {})}\nLocal structured result: ${JSON.stringify(result.sections.map((s) => s.heading))}`;
+      const content = await aiw.chat(cfg, [{ role: 'system', content: sys }, { role: 'user', content: userMsg }], { maxTokens: 1500 });
+      if (content) {
+        result.sections.push({ heading: lang === 'ar' ? 'تحليل إضافي بالذكاء الاصطناعي' : 'AI deep-dive', text: content });
+        result.engine = 'ai';
+      }
+    } catch (e) {
+      result.ai_error = String(e.message || e).slice(0, 200);
+    }
+  }
+  result.generated_at = new Date().toISOString();
+  return result;
+}
+
+async function activatePayment(db, paymentId, newStatus, reviewerId) {
+  const pay = await db.get('SELECT * FROM payments WHERE id=?', paymentId);
+  if (!pay) return false;
+  await db.run(`UPDATE payments SET status=?, reviewed_by=?, reviewed_at=datetime('now') WHERE id=?`, newStatus, reviewerId, paymentId);
+  if (newStatus === 'paid') {
+    await db.run(`UPDATE subscriptions SET status='expired', ends_at=datetime('now') WHERE user_id=? AND status='active'`, pay.user_id);
+    await db.run(`INSERT INTO subscriptions (user_id, plan_id, status, period, ends_at) VALUES (?,?,?,?, datetime('now','+1 month'))`,
+      pay.user_id, pay.plan_id, 'active', 'monthly');
+    const plan = await db.get('SELECT * FROM plans WHERE id=?', pay.plan_id);
+    if (plan && plan.credits_monthly > 0) await auth.addCredits(db, pay.user_id, plan.credits_monthly, `plan_${plan.code}`);
+    await db.run('INSERT INTO notifications (user_id, kind, title, body) VALUES (?,?,?,?)',
+      pay.user_id, 'billing', 'Subscription activated', `Plan ${plan ? plan.code : ''} is now active.`);
+  }
+  return true;
+}
+
+export async function handleApi(request, env) {
+  const db = makeDb(env.DB);
+  const url = new URL(request.url);
+  const path = url.pathname; // starts with /api
+  const method = request.method;
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  const cookies = auth.parseCookies(request);
+  const user = await auth.getUserByToken(db, cookies.ab_session);
+
+  const readBody = async () => {
+    try { return await request.json(); } catch { return {}; }
+  };
+
+  // global light rate limit
+  if (auth.rateLimited(`g:${ip}`, 60000, 300)) return json({ error: 'rate_limited' }, 429);
+
+  // ---- auth ----
+  if (path === '/api/auth/register' && method === 'POST') {
+    if (auth.rateLimited(`rl:${ip}`, 60000, 10)) return json({ error: 'rate_limited' }, 429);
+    const { email, password, name, lang } = await readBody();
+    if (!EMAIL_RE.test(String(email || ''))) return json({ error: 'invalid_email' }, 400);
+    if (typeof password !== 'string' || password.length < 8) return json({ error: 'password_too_short' }, 400);
+    const exists = await db.get('SELECT id FROM users WHERE email=?', email);
+    if (exists) return json({ error: 'email_taken' }, 409);
+    const userCount = (await db.get('SELECT COUNT(*) c FROM users')).c;
+    const role = userCount === 0 ? 'admin' : 'user';
+    const info = await db.run('INSERT INTO users (email, password_hash, name, role, preferred_lang) VALUES (?,?,?,?,?)',
+      email, auth.hashPassword(password), String(name || '').slice(0, 100), role, lang === 'en' ? 'en' : 'ar');
+    const uid = info.lastInsertRowid;
+    const freePlan = await db.get(`SELECT id FROM plans WHERE code='free'`);
+    await db.run('INSERT INTO subscriptions (user_id, plan_id, status, period) VALUES (?,?,?,?)', uid, freePlan.id, 'active', 'monthly');
+    await auth.addCredits(db, uid, 10, 'welcome_free_plan');
+    await auth.audit(db, uid, 'register', 'user', uid, email, ip);
+    const token = await auth.createSession(db, uid);
+    return json({ ok: true, role }, 200, { 'Set-Cookie': auth.sessionCookie(token) });
+  }
+
+  if (path === '/api/auth/login' && method === 'POST') {
+    if (auth.rateLimited(`rl:${ip}`, 60000, 10)) return json({ error: 'rate_limited' }, 429);
+    const { email, password } = await readBody();
+    const u = await db.get('SELECT * FROM users WHERE email=? AND status=?', String(email || ''), 'active');
+    if (!u || !auth.checkPassword(String(password || ''), u.password_hash)) return json({ error: 'invalid_credentials' }, 401);
+    await auth.audit(db, u.id, 'login', 'user', u.id, '', ip);
+    const token = await auth.createSession(db, u.id);
+    return json({ ok: true, role: u.role }, 200, { 'Set-Cookie': auth.sessionCookie(token) });
+  }
+
+  if (path === '/api/auth/logout' && method === 'POST') {
+    if (cookies.ab_session) await auth.destroySession(db, cookies.ab_session);
+    return json({ ok: true }, 200, { 'Set-Cookie': auth.clearCookie() });
+  }
+
+  if (path === '/api/auth/me' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const plan = await auth.activePlan(db, user.id);
+    return json({
+      id: user.id, email: user.email, name: user.name, role: user.role,
+      lang: user.preferred_lang, country: user.country, city: user.city, currency: user.currency,
+      plan: { code: plan.code, name_ar: plan.name_ar, name_en: plan.name_en, generations_limit: plan.generations_limit, tools_limit: plan.tools_limit, projects_limit: plan.projects_limit, credits_monthly: plan.credits_monthly },
+      credits: await auth.creditBalance(db, user.id),
+    });
+  }
+
+  if (path === '/api/auth/me' && method === 'PUT') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const { name, lang, country, city, currency } = await readBody();
+    await db.run(`UPDATE users SET name=COALESCE(?,name), preferred_lang=COALESCE(?,preferred_lang), country=COALESCE(?,country), city=COALESCE(?,city), currency=COALESCE(?,currency), updated_at=datetime('now') WHERE id=?`,
+      name ?? null, (lang === 'ar' || lang === 'en') ? lang : null, country ?? null, city ?? null, currency ?? null, user.id);
+    return json({ ok: true });
+  }
+
+  // ---- catalog / generation ----
+  if (path === '/api/catalog' && method === 'GET') {
+    return json({
+      tools: reg.TOOLS.map((t) => ({ code: t.code, name_ar: t.name_ar, name_en: t.name_en, inputs: t.inputs })),
+      modes: reg.MODES.map((m) => ({ code: m.code, name_ar: m.name_ar, name_en: m.name_en, inputs: m.inputs })),
+    });
+  }
+
+  const genMatch = path.match(/^\/api\/generate\/(tool|mode)\/([a-z0-9-]+)$/);
+  if (genMatch && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    if (auth.rateLimited(`gen:${user.id}`, 60000, 30)) return json({ error: 'rate_limited' }, 429);
+    const kind = genMatch[1];
+    const entry = kind === 'tool' ? reg.toolByCode[genMatch[2]] : reg.modeByCode[genMatch[2]];
+    if (!entry) return json({ error: kind === 'tool' ? 'unknown_tool' : 'unknown_mode' }, 404);
+    try {
+      const body = await readBody();
+      const plan = await auth.activePlan(db, user.id);
+      const lang = body.lang || user.preferred_lang || 'ar';
+      const limit = kind === 'mode' ? plan.generations_limit : plan.tools_limit;
+      if (limit >= 0) {
+        const used = (await db.get(`SELECT COUNT(*) c FROM ai_usage WHERE user_id=? AND date(created_at)=date('now')`, user.id)).c;
+        if (used >= limit) return json({ error: 'limit_reached', plan: plan.code, limit }, 402);
+      }
+      if ((await auth.creditBalance(db, user.id)) <= 0) return json({ error: 'no_credits' }, 402);
+      for (const f of entry.inputs) {
+        if (f.required && !(body.input || {})[f.key]) return json({ error: 'missing_field', field: f.key }, 400);
+      }
+      const result = await runGenerator(entry, body.input || {}, lang === 'en' ? 'en' : 'ar', db, env);
+      await auth.addCredits(db, user.id, -1, `${kind}:${entry.code}`);
+      await db.run('INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,?,1)', user.id, kind, entry.code);
+      return json({ ok: true, result, remaining_credits: await auth.creditBalance(db, user.id) });
+    } catch (e) {
+      return json({ error: 'generation_failed', detail: String(e.message || e).slice(0, 200) }, 500);
+    }
+  }
+
+  // ---- projects ----
+  if (path === '/api/projects' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    return json({ projects: await db.all('SELECT id,title,idea,mode,status,country,city,industry,currency,created_at,updated_at FROM business_projects WHERE user_id=? ORDER BY updated_at DESC', user.id) });
+  }
+  if (path === '/api/projects' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const plan = await auth.activePlan(db, user.id);
+    if (plan.projects_limit >= 0) {
+      const c = (await db.get(`SELECT COUNT(*) c FROM business_projects WHERE user_id=? AND status!='archived'`, user.id)).c;
+      if (c >= plan.projects_limit) return json({ error: 'project_limit', plan: plan.code, limit: plan.projects_limit }, 402);
+    }
+    const { title, idea, mode, country, city, industry, currency, target_market, content } = await readBody();
+    if (!title) return json({ error: 'title_required' }, 400);
+    const info = await db.run('INSERT INTO business_projects (user_id,title,idea,mode,country,city,industry,currency,target_market,content) VALUES (?,?,?,?,?,?,?,?,?,?)',
+      user.id, String(title).slice(0, 200), idea || '', mode || 'quick', country || null, city || null, industry || null, currency || null, target_market || null, JSON.stringify(content || {}));
+    return json({ ok: true, id: info.lastInsertRowid });
+  }
+  const projMatch = path.match(/^\/api\/projects\/(\d+)$/);
+  if (projMatch) {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const pid = Number(projMatch[1]);
+    if (method === 'GET') {
+      const p = await db.get('SELECT * FROM business_projects WHERE id=? AND user_id=?', pid, user.id);
+      if (!p) return json({ error: 'not_found' }, 404);
+      p.content = JSON.parse(p.content || '{}');
+      return json({ project: p });
+    }
+    if (method === 'PUT') {
+      const p = await db.get('SELECT id FROM business_projects WHERE id=? AND user_id=?', pid, user.id);
+      if (!p) return json({ error: 'not_found' }, 404);
+      const { title, idea, status, content, country, city, industry, currency, target_market } = await readBody();
+      await db.run(`UPDATE business_projects SET title=COALESCE(?,title), idea=COALESCE(?,idea), status=COALESCE(?,status),
+        country=COALESCE(?,country), city=COALESCE(?,city), industry=COALESCE(?,industry), currency=COALESCE(?,currency),
+        target_market=COALESCE(?,target_market), content=COALESCE(?,content), updated_at=datetime('now') WHERE id=?`,
+        title ?? null, idea ?? null, ['draft', 'active', 'archived'].includes(status) ? status : null, country ?? null, city ?? null, industry ?? null, currency ?? null, target_market ?? null, content ? JSON.stringify(content) : null, p.id);
+      return json({ ok: true });
+    }
+    if (method === 'DELETE') {
+      const info = await db.run('DELETE FROM business_projects WHERE id=? AND user_id=?', pid, user.id);
+      return json({ ok: info.changes > 0 });
+    }
+  }
+
+  // ---- saved tools ----
+  if (path === '/api/saved-tools' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const { tool_code, title, input, output } = await readBody();
+    if (!tool_code) return json({ error: 'tool_code_required' }, 400);
+    const info = await db.run('INSERT INTO saved_tools (user_id, tool_code, title, input, output) VALUES (?,?,?,?,?)',
+      user.id, tool_code, title || tool_code, JSON.stringify(input || {}), JSON.stringify(output || {}));
+    return json({ ok: true, id: info.lastInsertRowid });
+  }
+  if (path === '/api/saved-tools' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    return json({ items: await db.all('SELECT id,tool_code,title,created_at FROM saved_tools WHERE user_id=? ORDER BY created_at DESC LIMIT 100', user.id) });
+  }
+
+  // ---- tasks ----
+  if (path === '/api/tasks' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    return json({ tasks: await db.all('SELECT * FROM tasks WHERE user_id=? ORDER BY done, due_date', user.id) });
+  }
+  if (path === '/api/tasks' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const { title, project_id, due_date } = await readBody();
+    if (!title) return json({ error: 'title_required' }, 400);
+    const info = await db.run('INSERT INTO tasks (user_id, project_id, title, due_date) VALUES (?,?,?,?)', user.id, project_id || null, String(title).slice(0, 200), due_date || null);
+    return json({ ok: true, id: info.lastInsertRowid });
+  }
+  const taskMatch = path.match(/^\/api\/tasks\/(\d+)$/);
+  if (taskMatch && method === 'PUT') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const body = await readBody();
+    await db.run('UPDATE tasks SET done=?, title=COALESCE(?,title) WHERE id=? AND user_id=?', body.done ? 1 : 0, body.title ?? null, Number(taskMatch[1]), user.id);
+    return json({ ok: true });
+  }
+
+  // ---- notifications ----
+  if (path === '/api/notifications' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    return json({ items: await db.all('SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50', user.id) });
+  }
+  if (path === '/api/notifications/read' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    await db.run('UPDATE notifications SET read=1 WHERE user_id=?', user.id);
+    return json({ ok: true });
+  }
+
+  // ---- support ----
+  if (path === '/api/support/tickets' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    return json({ tickets: await db.all('SELECT * FROM support_tickets WHERE user_id=? ORDER BY updated_at DESC', user.id) });
+  }
+  if (path === '/api/support/tickets' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const { subject, body } = await readBody();
+    if (!subject || !body) return json({ error: 'subject_and_body_required' }, 400);
+    const info = await db.run('INSERT INTO support_tickets (user_id, subject) VALUES (?,?)', user.id, String(subject).slice(0, 200));
+    await db.run('INSERT INTO ticket_messages (ticket_id, sender_id, body) VALUES (?,?,?)', info.lastInsertRowid, user.id, body);
+    return json({ ok: true, id: info.lastInsertRowid });
+  }
+  const ticketMsgMatch = path.match(/^\/api\/support\/tickets\/(\d+)\/messages$/);
+  if (ticketMsgMatch && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const t = await db.get('SELECT id FROM support_tickets WHERE id=? AND user_id=?', Number(ticketMsgMatch[1]), user.id);
+    if (!t) return json({ error: 'not_found' }, 404);
+    const body = await readBody();
+    await db.run('INSERT INTO ticket_messages (ticket_id, sender_id, body) VALUES (?,?,?)', t.id, user.id, String(body.body || '').slice(0, 4000));
+    await db.run(`UPDATE support_tickets SET status='open', updated_at=datetime('now') WHERE id=?`, t.id);
+    return json({ ok: true });
+  }
+  if (path === '/api/kb' && method === 'GET') {
+    return json({ articles: await db.all('SELECT slug,title_ar,title_en,body_ar,body_en FROM kb_articles WHERE published=1 ORDER BY id') });
+  }
+
+  // ---- billing ----
+  if (path === '/api/billing/plans' && method === 'GET') {
+    return json({ plans: await db.all('SELECT code,name_ar,name_en,price_monthly,price_annual,generations_limit,tools_limit,projects_limit,credits_monthly,features FROM plans WHERE active=1 ORDER BY sort_order') });
+  }
+  if (path === '/api/billing/subscribe' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const { plan_code, period, method: payMethod, reference } = await readBody();
+    const plan = await db.get('SELECT * FROM plans WHERE code=? AND active=1', String(plan_code || ''));
+    if (!plan) return json({ error: 'unknown_plan' }, 404);
+    if (plan.code === 'free') return json({ error: 'free_is_default' }, 400);
+    const amount = period === 'annual' ? plan.price_annual : plan.price_monthly;
+    const info = await db.run('INSERT INTO payments (user_id, plan_id, amount, currency, method, status, reference) VALUES (?,?,?,?,?,?,?)',
+      user.id, plan.id, amount, 'USD', ['manual', 'provider'].includes(payMethod) ? payMethod : 'manual', 'pending', String(reference || '').slice(0, 200));
+    await auth.audit(db, user.id, 'payment_request', 'payment', info.lastInsertRowid, `${plan.code}/${period || 'monthly'}/${amount}`, ip);
+    return json({ ok: true, payment_id: info.lastInsertRowid, status: 'pending',
+      instructions: await auth.getSetting(db, 'manual_payment_instructions', 'Contact support to complete payment. Your plan activates after admin confirmation.') });
+  }
+  if (path === '/api/billing/payments' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    return json({ payments: await db.all('SELECT id,amount,currency,method,status,reference,created_at FROM payments WHERE user_id=? ORDER BY created_at DESC', user.id) });
+  }
+  const webhookMatch = path.match(/^\/api\/billing\/webhook\/([a-z0-9-]+)$/);
+  if (webhookMatch && method === 'POST') {
+    const provider = webhookMatch[1];
+    const secret = await auth.getSetting(db, `webhook_secret_${provider}`, '');
+    if (!secret) return json({ error: 'provider_not_configured', provider }, 501);
+    const sig = request.headers.get('x-webhook-secret') || '';
+    if (sig !== secret) return json({ error: 'bad_signature' }, 401);
+    const { payment_id, status } = await readBody();
+    if (!payment_id || !['paid', 'failed', 'refunded'].includes(status)) return json({ error: 'bad_payload' }, 400);
+    await activatePayment(db, Number(payment_id), status, null);
+    return json({ ok: true });
+  }
+
+  // ---- admin ----
+  if (path.startsWith('/api/admin/')) {
+    if (!user || user.role !== 'admin') return json({ error: 'admin_required' }, 403);
+    if (path === '/api/admin/stats' && method === 'GET') {
+      return json({
+        users: (await db.get('SELECT COUNT(*) c FROM users')).c,
+        projects: (await db.get('SELECT COUNT(*) c FROM business_projects')).c,
+        generations_today: (await db.get(`SELECT COUNT(*) c FROM ai_usage WHERE date(created_at)=date('now')`)).c,
+        pending_payments: (await db.get(`SELECT COUNT(*) c FROM payments WHERE status='pending'`)).c,
+        open_tickets: (await db.get(`SELECT COUNT(*) c FROM support_tickets WHERE status='open'`)).c,
+      });
+    }
+    if (path === '/api/admin/users' && method === 'GET') {
+      return json({ users: await db.all('SELECT id,email,name,role,status,preferred_lang,created_at FROM users ORDER BY created_at DESC LIMIT 500') });
+    }
+    const adminUserMatch = path.match(/^\/api\/admin\/users\/(\d+)$/);
+    if (adminUserMatch && method === 'PUT') {
+      const { role, status } = await readBody();
+      await db.run('UPDATE users SET role=COALESCE(?,role), status=COALESCE(?,status) WHERE id=?',
+        ['user', 'admin'].includes(role) ? role : null, ['active', 'suspended'].includes(status) ? status : null, Number(adminUserMatch[1]));
+      await auth.audit(db, user.id, 'admin_update_user', 'user', adminUserMatch[1], JSON.stringify({ role, status }), ip);
+      return json({ ok: true });
+    }
+    if (path === '/api/admin/payments' && method === 'GET') {
+      return json({ payments: await db.all('SELECT p.*, u.email, pl.code plan_code FROM payments p JOIN users u ON u.id=p.user_id LEFT JOIN plans pl ON pl.id=p.plan_id ORDER BY p.created_at DESC LIMIT 500') });
+    }
+    const payReviewMatch = path.match(/^\/api\/admin\/payments\/(\d+)\/review$/);
+    if (payReviewMatch && method === 'POST') {
+      const { status } = await readBody();
+      if (!['paid', 'failed', 'refunded'].includes(status)) return json({ error: 'bad_status' }, 400);
+      const ok = await activatePayment(db, Number(payReviewMatch[1]), status, user.id);
+      if (!ok) return json({ error: 'not_found' }, 404);
+      await auth.audit(db, user.id, 'admin_review_payment', 'payment', payReviewMatch[1], status, ip);
+      return json({ ok: true });
+    }
+    const planPutMatch = path.match(/^\/api\/admin\/plans\/([a-z0-9-]+)$/);
+    if (planPutMatch && method === 'PUT') {
+      const p = await db.get('SELECT id FROM plans WHERE code=?', planPutMatch[1]);
+      if (!p) return json({ error: 'not_found' }, 404);
+      const body = await readBody();
+      const fields = ['name_ar', 'name_en', 'price_monthly', 'price_annual', 'generations_limit', 'tools_limit', 'projects_limit', 'credits_monthly', 'active'];
+      const sets = [], vals = [];
+      for (const f of fields) if (body[f] !== undefined) { sets.push(`${f}=?`); vals.push(body[f]); }
+      if (sets.length) await db.run(`UPDATE plans SET ${sets.join(',')} WHERE id=?`, ...vals, p.id);
+      await auth.audit(db, user.id, 'admin_update_plan', 'plan', planPutMatch[1], JSON.stringify(body), ip);
+      return json({ ok: true });
+    }
+    if (path === '/api/admin/tickets' && method === 'GET') {
+      return json({ tickets: await db.all('SELECT t.*, u.email FROM support_tickets t JOIN users u ON u.id=t.user_id ORDER BY t.updated_at DESC LIMIT 500') });
+    }
+    const ticketReplyMatch = path.match(/^\/api\/admin\/tickets\/(\d+)\/reply$/);
+    if (ticketReplyMatch && method === 'POST') {
+      const t = await db.get('SELECT id FROM support_tickets WHERE id=?', Number(ticketReplyMatch[1]));
+      if (!t) return json({ error: 'not_found' }, 404);
+      const body = await readBody();
+      await db.run('INSERT INTO ticket_messages (ticket_id, sender_id, body) VALUES (?,?,?)', t.id, user.id, String(body.body || '').slice(0, 4000));
+      await db.run(`UPDATE support_tickets SET status=?, updated_at=datetime('now') WHERE id=?`, body.close ? 'closed' : 'answered', t.id);
+      return json({ ok: true });
+    }
+    if (path === '/api/admin/settings' && method === 'GET') {
+      const rows = await db.all('SELECT key,value FROM admin_settings');
+      return json({ settings: rows.map((r) => ({ key: r.key, value: /key|secret|token/i.test(r.key) ? (r.value ? '•••set•••' : '') : r.value })) });
+    }
+    if (path === '/api/admin/settings' && method === 'PUT') {
+      const { key, value } = await readBody();
+      if (!/^[a-z0-9_]{2,60}$/i.test(String(key || ''))) return json({ error: 'bad_key' }, 400);
+      await auth.setSetting(db, key, value);
+      await auth.audit(db, user.id, 'admin_set_setting', 'setting', key, '', ip);
+      return json({ ok: true });
+    }
+    if (path === '/api/admin/audit' && method === 'GET') {
+      return json({ logs: await db.all('SELECT a.*, u.email FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.created_at DESC LIMIT 300') });
+    }
+    return json({ error: 'not_found' }, 404);
+  }
+
+  if (path === '/api/health' && method === 'GET') {
+    return json({ ok: true, ai: await aiw.aiEnabled(db, env), ts: new Date().toISOString() });
+  }
+
+  return json({ error: 'not_found' }, 404);
+}
