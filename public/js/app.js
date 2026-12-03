@@ -25,6 +25,7 @@ const STR = {
     notifications: 'الإشعارات', tasks: 'المهام', kb: 'قاعدة المعرفة', my_tickets: 'تذاكري', new_ticket: 'تذكرة جديدة',
     settings: 'الإعدادات', users: 'المستخدمون', payments: 'المدفوعات', audit: 'سجل التدقيق', stats: 'إحصاءات', plans_admin: 'الخطط',
     approve: 'تأكيد الدفع', reject: 'رفض', refund: 'استرداد', reply: 'رد', close: 'إغلاق',
+    edit: 'تعديل', edit_done: 'تم التعديل', copy: 'نسخ', copied: 'اتنسخ', download: 'تحميل', print_pdf: 'طباعة / PDF',
   },
   en: {
     tagline: 'Your Idea. Your Business. Your Future.',
@@ -49,6 +50,7 @@ const STR = {
     notifications: 'Notifications', tasks: 'Tasks', kb: 'Knowledge base', my_tickets: 'My tickets', new_ticket: 'New ticket',
     settings: 'Settings', users: 'Users', payments: 'Payments', audit: 'Audit log', stats: 'Stats', plans_admin: 'Plans',
     approve: 'Approve payment', reject: 'Reject', refund: 'Refund', reply: 'Reply', close: 'Close',
+    edit: 'Edit', edit_done: 'Done editing', copy: 'Copy', copied: 'Copied', download: 'Download', print_pdf: 'Print / PDF',
   }
 };
 const t = (k) => (STR[state.lang] && STR[state.lang][k]) || k;
@@ -125,6 +127,53 @@ function genForm(entry, kind) {
   <div id="gen-result"></div>`;
 }
 
+
+function resultToMarkdown(r) {
+  let md = `# ${r.title}\n\n_${r.engine === 'ai' ? t('engine_ai') : t('engine_local')} - ${(r.generated_at || '').slice(0, 19).replace('T', ' ')}_\n\n`;
+  for (const s of (r.sections || [])) {
+    md += `## ${s.heading}\n\n`;
+    if (s.text) md += s.text + '\n\n';
+    if (s.points) md += s.points.map(p => `- ${p}`).join('\n') + '\n\n';
+    if (s.table) {
+      md += '| ' + s.table.headers.join(' | ') + ' |\n';
+      md += '| ' + s.table.headers.map(() => '---').join(' | ') + ' |\n';
+      for (const row of s.table.rows) md += '| ' + row.join(' | ') + ' |\n';
+      md += '\n';
+    }
+  }
+  md += `\n> ${t('disclaimer')}\n`;
+  return md;
+}
+function toggleEditResult(btn) {
+  const box = document.getElementById('result-box');
+  if (!box) return;
+  const on = box.getAttribute('contenteditable') === 'true';
+  box.setAttribute('contenteditable', on ? 'false' : 'true');
+  box.style.outline = on ? 'none' : '1px dashed var(--gold, #d4af37)';
+  btn.textContent = on ? t('edit') : t('edit_done');
+}
+function copyResult(btn) {
+  if (!state.lastResult) return;
+  navigator.clipboard.writeText(resultToMarkdown(state.lastResult)).then(() => { btn.textContent = t('copied'); setTimeout(() => btn.textContent = t('copy'), 1500); });
+}
+function downloadResult() {
+  if (!state.lastResult) return;
+  const blob = new Blob([resultToMarkdown(state.lastResult)], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (state.lastResult.title || 'result').replace(/[^\w\u0600-\u06FF]+/g, '-').slice(0, 60) + '.md';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function resultActionsHTML() {
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px">
+    <button class="btn ghost sm" onclick="toggleEditResult(this)">${t('edit')}</button>
+    <button class="btn ghost sm" onclick="copyResult(this)">${t('copy')}</button>
+    <button class="btn ghost sm" onclick="downloadResult()">${t('download')}</button>
+    <button class="btn ghost sm" onclick="window.print()">${t('print_pdf')}</button>
+  </div>`;
+}
+
 async function submitGen(entry, kind, ev) {
   ev.preventDefault();
   const form = ev.target, msg = document.getElementById('gen-msg'), out = document.getElementById('gen-result');
@@ -134,7 +183,8 @@ async function submitGen(entry, kind, ev) {
   form.querySelector('button').disabled = true;
   try {
     const data = await api(`/generate/${kind}/${entry.code}`, { body: { input, lang: state.lang } });
-    out.innerHTML = `<div class="result">${resultHTML(data.result)}</div>`;
+    state.lastResult = data.result;
+    out.innerHTML = resultActionsHTML() + `<div class="result" id="result-box">${resultHTML(data.result)}</div>`;
     msg.innerHTML = `<div class="msg ok">${t('saved')} · ${t('credits')}: ${data.remaining_credits}</div>`;
     refreshMe();
   } catch (e) {
