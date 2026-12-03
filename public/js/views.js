@@ -1,0 +1,172 @@
+// Views: dashboard, projects, support, admin + router bootstrap
+async function pageDashboard() {
+  const u = state.user;
+  const [projects, usage] = await Promise.all([
+    api('/projects').catch(() => ({ projects: [] })),
+    api('/auth/me').catch(() => u),
+  ]);
+  return `
+  <div class="toolbar"><h2>${t('welcome')}, ${esc(u.name || u.email)} 👋</h2><a class="btn" href="#/modes">${t('new_business')}</a></div>
+  <div class="grid cols3">
+    <div class="card dash-stat"><div class="num">${esc(u.plan.code)}</div><div class="muted">${t('plan')}</div></div>
+    <div class="card dash-stat"><div class="num">${u.credits}</div><div class="muted">${t('credits')}</div></div>
+    <div class="card dash-stat"><div class="num">${projects.projects.length}</div><div class="muted">${t('my_projects')}</div></div>
+  </div>
+  <h2 class="section-title">${t('my_projects')}</h2>
+  <div class="grid cols3">${projects.projects.slice(0, 6).map(p => `
+    <div class="card"><h3>${esc(p.title)}</h3><p>${esc(p.idea).slice(0, 120)}</p>
+    <div style="margin-top:8px"><span class="badge">${esc(p.status)}</span> <span class="badge">${esc(p.mode)}</span></div></div>`).join('') || `<div class="card"><p class="muted">—</p></div>`}</div>`;
+}
+
+async function pageProjects() {
+  const { projects } = await api('/projects');
+  return `<div class="toolbar"><h2>${t('my_projects')}</h2><a class="btn sm" href="#/modes">${t('new_business')}</a></div>
+  <div class="grid cols2">${projects.map(p => `
+    <div class="card"><h3>${esc(p.title)}</h3><p>${esc(p.idea).slice(0, 200)}</p>
+    <div style="margin-top:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+      <span class="badge">${esc(p.status)}</span><span class="badge">${esc(p.mode)}</span>
+      <span class="muted" style="font-size:.78rem">${esc(p.updated_at)}</span>
+      <button class="btn bad sm" style="margin-inline-start:auto" onclick="deleteProject(${p.id})">✕</button>
+    </div></div>`).join('') || `<div class="card"><p class="muted">—</p></div>`}</div>`;
+}
+async function deleteProject(id) { await api(`/projects/${id}`, { method: 'DELETE' }); render(); }
+
+async function pageSupport() {
+  const [kb, tickets] = await Promise.all([
+    api('/kb').catch(() => ({ articles: [] })),
+    state.user ? api('/support/tickets').catch(() => ({ tickets: [] })) : { tickets: [] },
+  ]);
+  return `
+  <h2>${t('support')}</h2>
+  <h3 class="section-title">${t('kb')}</h3>
+  <div class="card">${kb.articles.length ? kb.articles.map(a => `<details class="faq-item"><summary>${esc(state.lang === 'ar' ? a.title_ar : a.title_en)}</summary><p>${esc(state.lang === 'ar' ? a.body_ar : a.body_en)}</p></details>`).join('') : `<p class="muted">—</p>`}</div>
+  ${state.user ? `
+  <h3 class="section-title">${t('my_tickets')}</h3>
+  <div class="grid cols2">${tickets.tickets.map(x => `<div class="card"><h3>${esc(x.subject)}</h3><span class="badge">${esc(x.status)}</span></div>`).join('') || `<div class="card"><p class="muted">—</p></div>`}</div>
+  <h3 class="section-title">${t('new_ticket')}</h3>
+  <form class="card" id="ticket-form"><label>${state.lang === 'ar' ? 'الموضوع' : 'Subject'}</label><input name="subject" required>
+  <label>${state.lang === 'ar' ? 'الرسالة' : 'Message'}</label><textarea name="body" rows="4" required></textarea>
+  <div id="ticket-msg"></div><button class="btn" style="margin-top:14px" type="submit">${t('new_ticket')}</button></form>` : ''}`;
+}
+
+async function submitTicket(ev) {
+  ev.preventDefault();
+  const f = ev.target;
+  try { await api('/support/tickets', { body: { subject: f.subject.value, body: f.body.value } }); render(); } catch (e) { document.getElementById('ticket-msg').innerHTML = `<div class="msg error">${esc(e.message)}</div>`; }
+}
+
+async function pageAdmin(tab) {
+  tab = tab || 'stats';
+  const tabs = ['stats', 'users', 'payments', 'plans_admin', 'tickets', 'settings', 'audit'];
+  let body = '';
+  if (tab === 'stats') {
+    const s = await api('/admin/stats');
+    body = `<div class="grid cols4">${Object.entries(s).map(([k, v]) => `<div class="card dash-stat"><div class="num">${v}</div><div class="muted">${esc(k)}</div></div>`).join('')}</div>`;
+  } else if (tab === 'users') {
+    const { users } = await api('/admin/users');
+    body = `<table class="data"><tr><th>ID</th><th>Email</th><th>Name</th><th>Role</th><th>Status</th><th></th></tr>${users.map(u => `
+      <tr><td>${u.id}</td><td>${esc(u.email)}</td><td>${esc(u.name)}</td><td>${esc(u.role)}</td><td>${esc(u.status)}</td>
+      <td><button class="btn ghost sm" onclick="toggleUser(${u.id},'${u.status}')">${u.status === 'active' ? '⛔' : '✅'}</button>
+      <button class="btn ghost sm" onclick="toggleRole(${u.id},'${u.role}')">⇄</button></td></tr>`).join('')}</table>`;
+  } else if (tab === 'payments') {
+    const { payments } = await api('/admin/payments');
+    body = `<table class="data"><tr><th>ID</th><th>User</th><th>Plan</th><th>Amount</th><th>Method</th><th>Status</th><th></th></tr>${payments.map(p => `
+      <tr><td>${p.id}</td><td>${esc(p.email)}</td><td>${esc(p.plan_code || '')}</td><td>${p.amount} ${esc(p.currency)}</td><td>${esc(p.method)}</td>
+      <td><span class="badge ${p.status === 'paid' ? 'ok' : p.status === 'pending' ? 'gold' : 'bad'}">${esc(p.status)}</span></td>
+      <td>${p.status === 'pending' ? `<button class="btn sm" onclick="reviewPayment(${p.id},'paid')">✓</button> <button class="btn bad sm" onclick="reviewPayment(${p.id},'failed')">✕</button>` : ''}</td></tr>`).join('')}</table>`;
+  } else if (tab === 'plans_admin') {
+    const { plans } = await api('/billing/plans');
+    body = plans.map(p => `<form class="card" onsubmit="return savePlan(event,'${p.code}')" style="max-width:none;margin-bottom:12px">
+      <h3>${esc(p.code)}</h3><div class="grid cols3">
+      <div><label>name_ar</label><input name="name_ar" value="${esc(p.name_ar)}"></div>
+      <div><label>name_en</label><input name="name_en" value="${esc(p.name_en)}"></div>
+      <div><label>price_monthly</label><input name="price_monthly" type="number" step="0.01" value="${p.price_monthly}"></div>
+      <div><label>price_annual</label><input name="price_annual" type="number" step="0.01" value="${p.price_annual}"></div>
+      <div><label>generations_limit</label><input name="generations_limit" type="number" value="${p.generations_limit}"></div>
+      <div><label>credits_monthly</label><input name="credits_monthly" type="number" value="${p.credits_monthly}"></div>
+      </div><button class="btn sm" style="margin-top:10px" type="submit">${t('save')}</button></form>`).join('');
+  } else if (tab === 'tickets') {
+    const { tickets } = await api('/admin/tickets');
+    body = `<table class="data"><tr><th>ID</th><th>User</th><th>Subject</th><th>Status</th></tr>${tickets.map(x => `<tr><td>${x.id}</td><td>${esc(x.email)}</td><td>${esc(x.subject)}</td><td>${esc(x.status)}</td></tr>`).join('')}</table>`;
+  } else if (tab === 'settings') {
+    const { settings } = await api('/admin/settings');
+    body = `<form class="card" onsubmit="return saveSetting(event)" style="max-width:none">
+      <label>key</label><input name="key" required pattern="[a-zA-Z0-9_]{2,60}">
+      <label>value</label><input name="value">
+      <button class="btn sm" style="margin-top:10px" type="submit">${t('save')}</button></form>
+      <table class="data" style="margin-top:14px">${settings.map(s => `<tr><td>${esc(s.key)}</td><td>${esc(s.value)}</td></tr>`).join('')}</table>
+      <p class="muted" style="margin-top:8px;font-size:.82rem">AI integration: set ai_api_key / ai_base_url / ai_model, or use env vars AI_API_KEY, AI_BASE_URL, AI_MODEL.</p>`;
+  } else if (tab === 'audit') {
+    const { logs } = await api('/admin/audit');
+    body = `<table class="data"><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Detail</th></tr>${logs.map(l => `<tr><td>${esc(l.created_at)}</td><td>${esc(l.email || l.actor_id || '')}</td><td>${esc(l.action)}</td><td>${esc(l.entity || '')} ${esc(l.entity_id || '')}</td><td>${esc(l.detail)}</td></tr>`).join('')}</table>`;
+  }
+  return `<div class="tabs">${tabs.map(x => `<a href="#/admin/${x}" class="${x === tab ? 'active' : ''}">${t(x) === x ? x : t(x)}</a>`).join('')}</div>${body}`;
+}
+async function toggleUser(id, status) { await api(`/admin/users/${id}`, { method: 'PUT', body: { status: status === 'active' ? 'suspended' : 'active' } }); render(); }
+async function toggleRole(id, role) { await api(`/admin/users/${id}`, { method: 'PUT', body: { role: role === 'admin' ? 'user' : 'admin' } }); render(); }
+async function reviewPayment(id, status) { await api(`/admin/payments/${id}/review`, { body: { status } }); render(); }
+async function savePlan(ev, code) {
+  ev.preventDefault();
+  const f = ev.target, body = {};
+  ['name_ar','name_en'].forEach(k => body[k] = f[k].value);
+  ['price_monthly','price_annual','generations_limit','credits_monthly'].forEach(k => body[k] = Number(f[k].value));
+  await api(`/admin/plans/${code}`, { method: 'PUT', body }); render(); return false;
+}
+async function saveSetting(ev) {
+  ev.preventDefault();
+  await api('/admin/settings', { method: 'PUT', body: { key: ev.target.key.value, value: ev.target.value.value } }); render(); return false;
+}
+
+// ---------- Router ----------
+const routes = {
+  '': () => pageLanding(),
+  'login': () => pageAuth('login'),
+  'register': () => pageAuth('register'),
+  'dash': () => pageDashboard(),
+  'modes': () => `<div class="toolbar"><h2>${t('modes_title')}</h2></div><div class="grid cols3">${state.catalog.modes.map(m => `<div class="card"><h3>${esc(state.lang === 'ar' ? m.name_ar : m.name_en)}</h3><a class="btn sm" href="#/mode/${m.code}">${t('generate')}</a></div>`).join('')}</div>`,
+  'tools': () => `<div class="toolbar"><h2>${t('tools_title')}</h2></div><div class="grid cols3">${state.catalog.tools.map(x => `<div class="card"><h3>${esc(state.lang === 'ar' ? x.name_ar : x.name_en)}</h3><a class="btn sm" href="#/tool/${x.code}">${t('generate')}</a></div>`).join('')}</div>`,
+  'mode': (code) => { const m = state.catalog.modes.find(x => x.code === code); return m ? genForm(m, 'mode') : '404'; },
+  'tool': (code) => { const x = state.catalog.tools.find(x => x.code === code); return x ? genForm(x, 'tool') : '404'; },
+  'projects': () => pageProjects(),
+  'pricing': () => `<h2>${t('pricing_title')}</h2><div class="grid cols3" style="margin-top:18px">${plansHTML()}</div>`,
+  'support': () => pageSupport(),
+  'admin': (tab) => pageAdmin(tab),
+};
+
+async function render() {
+  renderNav();
+  const parts = location.hash.replace(/^#\/?/, '').split('/');
+  const route = parts[0] || '';
+  const arg = parts[1];
+  const app = document.getElementById('app');
+  const fn = routes[route];
+  let html;
+  try { html = fn ? await fn(arg) : '<div class="card"><h2>404</h2></div>'; }
+  catch (e) { html = `<div class="msg error">${esc(e.message)}</div>`; }
+  app.innerHTML = html;
+  // wire forms
+  const af = document.getElementById('auth-form');
+  if (af) af.addEventListener('submit', (ev) => submitAuth(route, ev));
+  const gf = document.getElementById('gen-form');
+  if (gf) {
+    const kind = route === 'mode' ? 'mode' : 'tool';
+    const entry = (kind === 'mode' ? state.catalog.modes : state.catalog.tools).find(x => x.code === arg);
+    gf.addEventListener('submit', (ev) => submitGen(entry, kind, ev));
+  }
+  const tf = document.getElementById('ticket-form');
+  if (tf) tf.addEventListener('submit', submitTicket);
+  document.getElementById('engine-note').textContent = t('disclaimer');
+}
+
+window.addEventListener('hashchange', render);
+document.getElementById('lang-toggle').addEventListener('click', () => setLang(state.lang === 'ar' ? 'en' : 'ar'));
+
+(async function boot() {
+  document.documentElement.lang = state.lang;
+  document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
+  document.getElementById('lang-toggle').textContent = state.lang === 'ar' ? 'EN' : 'ع';
+  const [catalog, plans] = await Promise.all([api('/catalog'), api('/billing/plans')]);
+  state.catalog = catalog; state.plans = plans.plans;
+  await refreshMe();
+  render();
+})();

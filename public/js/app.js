@@ -1,0 +1,231 @@
+// AUTO BUSINESS AI - SPA core: i18n, router, API, landing, auth
+const state = { lang: localStorage.getItem('ab_lang') || 'ar', user: null, catalog: null, plans: [] };
+
+const STR = {
+  ar: {
+    tagline: 'من مجرد فكرة إلى مشروع حقيقي قابل للتنفيذ.',
+    login: 'تسجيل الدخول', register: 'إنشاء حساب', logout: 'خروج', dashboard: 'لوحة التحكم', tools: 'الأدوات', pricing: 'الأسعار', support: 'الدعم', admin: 'الإدارة',
+    hero_title_1: 'حوّل', hero_title_2: 'فكرتك', hero_title_3: 'إلى مشروع حقيقي',
+    hero_sub: 'مولّد أعمال ذكي يبني لك خطة، هوية، تسويق وأدوات جاهزة للتنفيذ — بالعربية والإنجليزية.',
+    cta_start: 'أنشئ مشروعك الآن', cta_plans: 'شوف الخطط',
+    how_title: 'كيف يعمل', how1: 'اكتب فكرتك', how1d: 'جملة واحدة تكفي للبدء', how2: 'اختر الوضع أو الأداة', how2d: '10 أوضاع توليد و25 أداة متخصصة', how3: 'احصل على خطة جاهزة', how3d: 'نتائج منظمة قابلة للتعديل والحفظ',
+    tools_title: 'أدوات الأعمال', modes_title: 'أوضاع التوليد', pricing_title: 'خطط الأسعار', faq_title: 'الأسئلة الشائعة',
+    month: 'شهريًا', year: 'سنويًا', free: 'مجاني', choose: 'اختر الخطة', current_plan: 'خطتك الحالية', pending: 'قيد المراجعة',
+    email: 'البريد الإلكتروني', password: 'كلمة المرور', name: 'الاسم', have_account: 'عندك حساب؟', need_account: 'جديد هنا؟',
+    welcome: 'أهلاً', new_business: 'مشروع جديد', my_projects: 'مشاريعي', credits: 'رصيد الذكاء', plan: 'الخطة', usage_today: 'استخدام اليوم',
+    generate: 'ولّد', save: 'حفظ', saved: 'اتحفظ', engine_local: 'محرك محلي (وضع بدون مفتاح AI)', engine_ai: 'مدعوم بالذكاء الاصطناعي',
+    upgrade_needed: 'وصلت لحد خطتك. رقّي للمتابعة.', login_first: 'سجّل دخولك الأول',
+    faq: [
+      ['هل النتائج مضمونة؟', 'لا. المنصة تنتج خططًا وأدوات استرشادية منظمة. القرار والتنفيذ عليك، ولا نعد بأرباح.'],
+      ['هل أحتاج خبرة تقنية؟', 'لا. اكتب فكرتك بجملة والمنصة تبني الباقي.'],
+      ['هل بياناتي خاصة؟', 'نعم. كل حساب معزول ولا يرى أحد مشاريعك غيرك.'],
+      ['هل يعمل بالعربية؟', 'نعم، الواجهة عربية بالكامل (RTL) مع دعم الإنجليزية.'],
+    ],
+    disclaimer: 'النتائج المولدة استرشادية وليست نصيحة مالية أو ضمانًا للربح.',
+    notifications: 'الإشعارات', tasks: 'المهام', kb: 'قاعدة المعرفة', my_tickets: 'تذاكري', new_ticket: 'تذكرة جديدة',
+    settings: 'الإعدادات', users: 'المستخدمون', payments: 'المدفوعات', audit: 'سجل التدقيق', stats: 'إحصاءات', plans_admin: 'الخطط',
+    approve: 'تأكيد الدفع', reject: 'رفض', refund: 'استرداد', reply: 'رد', close: 'إغلاق',
+  },
+  en: {
+    tagline: 'Your Idea. Your Business. Your Future.',
+    login: 'Log in', register: 'Sign up', logout: 'Log out', dashboard: 'Dashboard', tools: 'Tools', pricing: 'Pricing', support: 'Support', admin: 'Admin',
+    hero_title_1: 'Turn', hero_title_2: 'your idea', hero_title_3: 'into a real business',
+    hero_sub: 'An AI business factory that builds your plan, brand, marketing and tools — in Arabic and English.',
+    cta_start: 'Create your business', cta_plans: 'See plans',
+    how_title: 'How it works', how1: 'Write your idea', how1d: 'One sentence is enough to start', how2: 'Pick a mode or tool', how2d: '10 generation modes and 25 specialized tools', how3: 'Get a ready plan', how3d: 'Structured results you can edit and save',
+    tools_title: 'Business tools', modes_title: 'Generation modes', pricing_title: 'Pricing', faq_title: 'FAQ',
+    month: '/month', year: '/year', free: 'Free', choose: 'Choose plan', current_plan: 'Current plan', pending: 'Under review',
+    email: 'Email', password: 'Password', name: 'Name', have_account: 'Have an account?', need_account: 'New here?',
+    welcome: 'Welcome', new_business: 'New business', my_projects: 'My projects', credits: 'AI credits', plan: 'Plan', usage_today: 'Today\'s usage',
+    generate: 'Generate', save: 'Save', saved: 'Saved', engine_local: 'Local engine (no AI key configured)', engine_ai: 'Powered by AI',
+    upgrade_needed: 'You hit your plan limit. Upgrade to continue.', login_first: 'Log in first',
+    faq: [
+      ['Are results guaranteed?', 'No. The platform produces structured guidance. Decisions and execution are yours; we never promise profit.'],
+      ['Do I need technical skills?', 'No. Write your idea in one sentence and the platform builds the rest.'],
+      ['Is my data private?', 'Yes. Every account is isolated; only you can see your projects.'],
+      ['Does it work in Arabic?', 'Yes, a full RTL Arabic interface plus English.'],
+    ],
+    disclaimer: 'Generated results are guidance, not financial advice or a guarantee of profit.',
+    notifications: 'Notifications', tasks: 'Tasks', kb: 'Knowledge base', my_tickets: 'My tickets', new_ticket: 'New ticket',
+    settings: 'Settings', users: 'Users', payments: 'Payments', audit: 'Audit log', stats: 'Stats', plans_admin: 'Plans',
+    approve: 'Approve payment', reject: 'Reject', refund: 'Refund', reply: 'Reply', close: 'Close',
+  }
+};
+const t = (k) => (STR[state.lang] && STR[state.lang][k]) || k;
+
+async function api(path, opts = {}) {
+  const res = await fetch('/api' + path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...(opts.body ? { body: JSON.stringify(opts.body) } : {}),
+    method: opts.method || (opts.body ? 'POST' : 'GET'),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) { const e = new Error(data.error || 'error'); e.data = data; e.status = res.status; throw e; }
+  return data;
+}
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function setLang(lang) {
+  state.lang = lang; localStorage.setItem('ab_lang', lang);
+  document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.getElementById('lang-toggle').textContent = lang === 'ar' ? 'EN' : 'ع';
+  render();
+}
+
+function renderNav() {
+  const u = state.user;
+  const items = [];
+  if (u) {
+    items.push(`<a href="#/dash" data-r="dash">${t('dashboard')}</a>`);
+    items.push(`<a href="#/modes" data-r="modes">${t('modes_title')}</a>`);
+    items.push(`<a href="#/tools" data-r="tools">${t('tools')}</a>`);
+    items.push(`<a href="#/projects" data-r="projects">${t('my_projects')}</a>`);
+    items.push(`<a href="#/pricing" data-r="pricing">${t('pricing')}</a>`);
+    items.push(`<a href="#/support" data-r="support">${t('support')}</a>`);
+    if (u.role === 'admin') items.push(`<a href="#/admin" data-r="admin">${t('admin')}</a>`);
+  } else {
+    items.push(`<a href="#/pricing" data-r="pricing">${t('pricing')}</a>`);
+  }
+  document.getElementById('nav').innerHTML = items.join('');
+  document.getElementById('auth-area').innerHTML = u
+    ? `<span class="badge gold">${esc(u.name || u.email)}</span> <button class="btn ghost sm" onclick="doLogout()">${t('logout')}</button>`
+    : `<a class="btn ghost sm" href="#/login">${t('login')}</a> <a class="btn sm" href="#/register">${t('register')}</a>`;
+  const r = (location.hash.replace('#/', '').split('/')[0]) || 'home';
+  document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.r === r));
+}
+
+function resultHTML(r) {
+  let h = `<h3>${esc(r.title)}</h3><div class="muted" style="font-size:.78rem;margin-bottom:8px">${r.engine === 'ai' ? t('engine_ai') : t('engine_local')} · ${esc((r.generated_at || '').slice(0, 19).replace('T', ' '))}</div>`;
+  for (const s of (r.sections || [])) {
+    h += `<h4>${esc(s.heading)}</h4>`;
+    if (s.text) h += `<p>${esc(s.text).replace(/\n/g, '<br>')}</p>`;
+    if (s.points) h += `<ul>${s.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`;
+    if (s.table) h += `<table><thead><tr>${s.table.headers.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${s.table.rows.map(row => `<tr>${row.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  h += `<p class="muted" style="margin-top:14px;font-size:.8rem">${t('disclaimer')}</p>`;
+  return h;
+}
+
+function inputField(f) {
+  const label = state.lang === 'ar' ? f.label_ar : f.label_en;
+  const req = f.required ? 'required' : '';
+  if (f.type === 'textarea') return `<label>${esc(label)}${f.required ? ' *' : ''}</label><textarea name="${f.key}" rows="3" ${req}></textarea>`;
+  if (f.type === 'select') return `<label>${esc(label)}</label><select name="${f.key}"><option value="modern">modern</option><option value="classic">classic</option><option value="arabic">arabic</option></select>`;
+  const type = f.type === 'number' ? 'number' : 'text';
+  return `<label>${esc(label)}${f.required ? ' *' : ''}</label><input type="${type}" name="${f.key}" ${req}>`;
+}
+
+function genForm(entry, kind) {
+  const name = state.lang === 'ar' ? entry.name_ar : entry.name_en;
+  return `<div class="toolbar"><h2>${esc(name)}</h2><a class="btn ghost sm" href="#/${kind === 'mode' ? 'modes' : 'tools'}">←</a></div>
+  <form class="card" id="gen-form">${entry.inputs.map(inputField).join('')}
+    <div id="gen-msg"></div>
+    <button class="btn" style="margin-top:16px" type="submit">${t('generate')}</button>
+  </form>
+  <div id="gen-result"></div>`;
+}
+
+async function submitGen(entry, kind, ev) {
+  ev.preventDefault();
+  const form = ev.target, msg = document.getElementById('gen-msg'), out = document.getElementById('gen-result');
+  const input = {};
+  entry.inputs.forEach(f => { const el = form.elements[f.key]; if (el && el.value !== '') input[f.key] = el.value; });
+  msg.innerHTML = ''; out.innerHTML = '';
+  form.querySelector('button').disabled = true;
+  try {
+    const data = await api(`/generate/${kind}/${entry.code}`, { body: { input, lang: state.lang } });
+    out.innerHTML = `<div class="result">${resultHTML(data.result)}</div>`;
+    msg.innerHTML = `<div class="msg ok">${t('saved')} · ${t('credits')}: ${data.remaining_credits}</div>`;
+    refreshMe();
+  } catch (e) {
+    msg.innerHTML = `<div class="msg error">${e.data && e.data.error === 'limit_reached' ? t('upgrade_needed') : (e.data && e.data.error === 'auth_required' ? t('login_first') : esc(e.data && e.data.error || e.message))}</div>`;
+  } finally { form.querySelector('button').disabled = false; }
+}
+
+// ---------- Pages ----------
+function pageLanding() {
+  const s = STR[state.lang];
+  return `
+  <section class="hero">
+    <h1>${s.hero_title_1} <span class="gold">${s.hero_title_2}</span> ${s.hero_title_3}</h1>
+    <p>${s.hero_sub}</p>
+    <a class="btn" href="#/register">${t('cta_start')}</a>
+    <a class="btn ghost" href="#/pricing" style="margin-inline-start:10px">${t('cta_plans')}</a>
+  </section>
+  <h2 class="section-title">${t('how_title')}</h2>
+  <div class="grid cols3">
+    <div class="card"><span class="step-num">1</span><h3>${s.how1}</h3><p>${s.how1d}</p></div>
+    <div class="card"><span class="step-num">2</span><h3>${s.how2}</h3><p>${s.how2d}</p></div>
+    <div class="card"><span class="step-num">3</span><h3>${s.how3}</h3><p>${s.how3d}</p></div>
+  </div>
+  <h2 class="section-title">${t('modes_title')}</h2>
+  <div class="grid cols3">${(state.catalog ? state.catalog.modes : []).map(m => `<div class="card"><h3>${esc(state.lang === 'ar' ? m.name_ar : m.name_en)}</h3><a class="btn ghost sm" href="#/mode/${m.code}">${t('generate')}</a></div>`).join('')}</div>
+  <h2 class="section-title">${t('tools_title')}</h2>
+  <div class="grid cols4">${(state.catalog ? state.catalog.tools : []).map(x => `<div class="card"><h3>${esc(state.lang === 'ar' ? x.name_ar : x.name_en)}</h3><a class="btn ghost sm" href="#/tool/${x.code}">${t('generate')}</a></div>`).join('')}</div>
+  <h2 class="section-title">${t('pricing_title')}</h2>
+  <div class="grid cols3">${plansHTML()}</div>
+  <h2 class="section-title">${t('faq_title')}</h2>
+  <div class="card">${s.faq.map(([q, a]) => `<details class="faq-item"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
+}
+
+function plansHTML() {
+  return state.plans.map(p => {
+    const name = state.lang === 'ar' ? p.name_ar : p.name_en;
+    const feats = (() => { try { return JSON.parse(p.features); } catch { return []; } })();
+    const isCurrent = state.user && state.user.plan && state.user.plan.code === p.code;
+    return `<div class="card plan-card ${p.code === 'professional' ? 'featured' : ''}">
+      <h3>${esc(name)}</h3>
+      <div class="price">${p.price_monthly === 0 ? t('free') : '$' + p.price_monthly}<span style="font-size:.8rem;color:var(--muted)">${t('month')}</span></div>
+      ${p.price_annual ? `<div class="muted" style="font-size:.85rem">$${p.price_annual} ${t('year')}</div>` : ''}
+      <ul>
+        <li>${p.generations_limit < 0 ? '∞' : p.generations_limit} ${t('modes_title')}</li>
+        <li>${p.tools_limit < 0 ? '∞' : p.tools_limit} ${t('tools')}</li>
+        <li>${p.projects_limit < 0 ? '∞' : p.projects_limit} ${t('my_projects')}</li>
+        <li>${p.credits_monthly < 0 ? '∞' : p.credits_monthly} ${t('credits')}</li>
+        ${feats.map(f => `<li>${esc(f)}</li>`).join('')}
+      </ul>
+      ${isCurrent ? `<span class="badge gold">${t('current_plan')}</span>` : (p.price_monthly > 0 ? `<button class="btn sm" onclick="subscribe('${p.code}')">${t('choose')}</button>` : '')}
+    </div>`;
+  }).join('');
+}
+
+async function subscribe(code) {
+  if (!state.user) { location.hash = '#/login'; return; }
+  try {
+    const r = await api('/billing/subscribe', { body: { plan_code: code, period: 'monthly', method: 'manual' } });
+    alert(t('pending') + ' — ' + r.instructions);
+  } catch (e) { alert(e.data && e.data.error || e.message); }
+}
+
+function pageAuth(mode) {
+  return `<form class="card" id="auth-form" style="margin-top:40px">
+    <h2>${t(mode)}</h2>
+    ${mode === 'register' ? `<label>${t('name')}</label><input name="name" required>` : ''}
+    <label>${t('email')}</label><input name="email" type="email" required>
+    <label>${t('password')}</label><input name="password" type="password" minlength="8" required>
+    <div id="auth-msg"></div>
+    <button class="btn" style="margin-top:16px" type="submit">${t(mode)}</button>
+    <p class="muted" style="margin-top:12px;font-size:.85rem"><a href="#/${mode === 'login' ? 'register' : 'login'}" style="color:var(--gold)">${mode === 'login' ? t('need_account') : t('have_account')}</a></p>
+  </form>`;
+}
+
+async function submitAuth(mode, ev) {
+  ev.preventDefault();
+  const f = ev.target, msg = document.getElementById('auth-msg');
+  const body = { email: f.email.value.trim(), password: f.password.value, lang: state.lang };
+  if (mode === 'register') body.name = f.name.value.trim();
+  try {
+    await api(`/auth/${mode}`, { body });
+    await refreshMe();
+    location.hash = '#/dash';
+  } catch (e) {
+    const map = { invalid_credentials: state.lang === 'ar' ? 'بيانات دخول غير صحيحة' : 'Invalid credentials', email_taken: state.lang === 'ar' ? 'البريد مستخدم بالفعل' : 'Email already registered', password_too_short: state.lang === 'ar' ? 'كلمة المرور 8 أحرف على الأقل' : 'Password must be 8+ characters', invalid_email: state.lang === 'ar' ? 'بريد غير صالح' : 'Invalid email' };
+    msg.innerHTML = `<div class="msg error">${map[e.data && e.data.error] || esc(e.data && e.data.error || e.message)}</div>`;
+  }
+}
+
+async function doLogout() { await api('/auth/logout', { body: {} }); state.user = null; location.hash = '#/'; render(); }
+
+async function refreshMe() {
+  try { state.user = await api('/auth/me'); } catch { state.user = null; }
+}

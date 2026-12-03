@@ -1,0 +1,134 @@
+// Core app routes: catalog, generation, projects, tasks, notifications, support
+const express = require('express');
+const db = require('../db');
+const { requireAuth, activePlan, creditBalance, addCredits, audit, rateLimit } = require('../lib/auth');
+const gen = require('../lib/generators');
+const router = express.Router();
+
+router.get('/catalog', (req, res) => {
+  res.json({
+    tools: gen.TOOLS.map(t => ({ code: t.code, name_ar: t.name_ar, name_en: t.name_en, inputs: t.inputs })),
+    modes: gen.MODES.map(m => ({ code: m.code, name_ar: m.name_ar, name_en: m.name_en, inputs: m.inputs })),
+  });
+});
+
+function usageToday(userId) {
+  return db.prepare(`SELECT COUNT(*) c FROM ai_usage WHERE user_id=? AND date(created_at)=date('now')`).get(userId).c;
+}
+
+async function handleGenerate(req, res, entry, kind) {
+  const plan = activePlan(req.user.id);
+  const lang = (req.body && req.body.lang) || req.user.preferred_lang || 'ar';
+  // limits: -1 = unlimited
+  const limit = kind === 'mode' ? plan.generations_limit : plan.tools_limit;
+  if (limit >= 0 && usageToday(req.user.id) >= limit) {
+    return res.status(402).json({ error: 'limit_reached', plan: plan.code, limit });
+  }
+  if (creditBalance(req.user.id) <= 0) return res.status(402).json({ error: 'no_credits' });
+  for (const f of entry.inputs) {
+    if (f.required && !(req.body.input || {})[f.key]) return res.status(400).json({ error: 'missing_field', field: f.key });
+  }
+  const result = await gen.runGenerator(entry, req.body.input || {}, lang === 'en' ? 'en' : 'ar');
+  addCredits(req.user.id, -1, `${kind}:${entry.code}`);
+  db.prepare('INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,?,1)').run(req.user.id, kind, entry.code);
+  res.json({ ok: true, result, remaining_credits: creditBalance(req.user.id) });
+}
+
+router.post('/generate/tool/:code', requireAuth, rateLimit({ windowMs: 60000, max: 30, keyFn: r => String(r.user.id) }), async (req, res) => {
+  const entry = gen.toolByCode[req.params.code];
+  if (!entry) return res.status(404).json({ error: 'unknown_tool' });
+  try { await handleGenerate(req, res, entry, 'tool'); } catch (e) { res.status(500).json({ error: 'generation_failed', detail: String(e.message || e).slice(0, 200) }); }
+});
+router.post('/generate/mode/:code', requireAuth, rateLimit({ windowMs: 60000, max: 30, keyFn: r => String(r.user.id) }), async (req, res) => {
+  const entry = gen.modeByCode[req.params.code];
+  if (!entry) return res.status(404).json({ error: 'unknown_mode' });
+  try { await handleGenerate(req, res, entry, 'mode'); } catch (e) { res.status(500).json({ error: 'generation_failed', detail: String(e.message || e).slice(0, 200) }); }
+});
+
+// Projects CRUD
+router.get('/projects', requireAuth, (req, res) => {
+  res.json({ projects: db.prepare('SELECT id,title,idea,mode,status,country,city,industry,currency,created_at,updated_at FROM business_projects WHERE user_id=? ORDER BY updated_at DESC').all(req.user.id) });
+});
+router.post('/projects', requireAuth, (req, res) => {
+  const plan = activePlan(req.user.id);
+  if (plan.projects_limit >= 0) {
+    const c = db.prepare(`SELECT COUNT(*) c FROM business_projects WHERE user_id=? AND status!='archived'`).get(req.user.id).c;
+    if (c >= plan.projects_limit) return res.status(402).json({ error: 'project_limit', plan: plan.code, limit: plan.projects_limit });
+  }
+  const { title, idea, mode, country, city, industry, currency, target_market, content } = req.body || {};
+  if (!title) return res.status(400).json({ error: 'title_required' });
+  const info = db.prepare('INSERT INTO business_projects (user_id,title,idea,mode,country,city,industry,currency,target_market,content) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .run(req.user.id, String(title).slice(0, 200), idea || '', mode || 'quick', country || null, city || null, industry || null, currency || null, target_market || null, JSON.stringify(content || {}));
+  res.json({ ok: true, id: info.lastInsertRowid });
+});
+router.get('/projects/:id', requireAuth, (req, res) => {
+  const p = db.prepare('SELECT * FROM business_projects WHERE id=? AND user_id=?').get(req.params.id, req.user.id);
+  if (!p) return res.status(404).json({ error: 'not_found' });
+  p.content = JSON.parse(p.content || '{}');
+  res.json({ project: p });
+});
+router.put('/projects/:id', requireAuth, (req, res) => {
+  const p = db.prepare('SELECT id FROM business_projects WHERE id=? AND user_id=?').get(req.params.id, req.user.id);
+  if (!p) return res.status(404).json({ error: 'not_found' });
+  const { title, idea, status, content, country, city, industry, currency, target_market } = req.body || {};
+  db.prepare(`UPDATE business_projects SET title=COALESCE(?,title), idea=COALESCE(?,idea), status=COALESCE(?,status),
+    country=COALESCE(?,country), city=COALESCE(?,city), industry=COALESCE(?,industry), currency=COALESCE(?,currency),
+    target_market=COALESCE(?,target_market), content=COALESCE(?,content), updated_at=datetime('now') WHERE id=?`)
+    .run(title ?? null, idea ?? null, ['draft','active','archived'].includes(status) ? status : null, country ?? null, city ?? null, industry ?? null, currency ?? null, target_market ?? null, content ? JSON.stringify(content) : null, p.id);
+  res.json({ ok: true });
+});
+router.delete('/projects/:id', requireAuth, (req, res) => {
+  const info = db.prepare('DELETE FROM business_projects WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
+  res.json({ ok: info.changes > 0 });
+});
+
+// Saved tool outputs
+router.post('/saved-tools', requireAuth, (req, res) => {
+  const { tool_code, title, input, output } = req.body || {};
+  if (!tool_code) return res.status(400).json({ error: 'tool_code_required' });
+  const info = db.prepare('INSERT INTO saved_tools (user_id, tool_code, title, input, output) VALUES (?,?,?,?,?)')
+    .run(req.user.id, tool_code, title || tool_code, JSON.stringify(input || {}), JSON.stringify(output || {}));
+  res.json({ ok: true, id: info.lastInsertRowid });
+});
+router.get('/saved-tools', requireAuth, (req, res) => {
+  res.json({ items: db.prepare('SELECT id,tool_code,title,created_at FROM saved_tools WHERE user_id=? ORDER BY created_at DESC LIMIT 100').all(req.user.id) });
+});
+
+// Tasks
+router.get('/tasks', requireAuth, (req, res) => res.json({ tasks: db.prepare('SELECT * FROM tasks WHERE user_id=? ORDER BY done, due_date').all(req.user.id) }));
+router.post('/tasks', requireAuth, (req, res) => {
+  const { title, project_id, due_date } = req.body || {};
+  if (!title) return res.status(400).json({ error: 'title_required' });
+  const info = db.prepare('INSERT INTO tasks (user_id, project_id, title, due_date) VALUES (?,?,?,?)').run(req.user.id, project_id || null, String(title).slice(0, 200), due_date || null);
+  res.json({ ok: true, id: info.lastInsertRowid });
+});
+router.put('/tasks/:id', requireAuth, (req, res) => {
+  db.prepare('UPDATE tasks SET done=?, title=COALESCE(?,title) WHERE id=? AND user_id=?').run(req.body.done ? 1 : 0, req.body.title ?? null, req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+// Notifications
+router.get('/notifications', requireAuth, (req, res) => res.json({ items: db.prepare('SELECT * FROM notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 50').all(req.user.id) }));
+router.post('/notifications/read', requireAuth, (req, res) => { db.prepare('UPDATE notifications SET read=1 WHERE user_id=?').run(req.user.id); res.json({ ok: true }); });
+
+// Support
+router.get('/support/tickets', requireAuth, (req, res) => res.json({ tickets: db.prepare('SELECT * FROM support_tickets WHERE user_id=? ORDER BY updated_at DESC').all(req.user.id) }));
+router.post('/support/tickets', requireAuth, (req, res) => {
+  const { subject, body } = req.body || {};
+  if (!subject || !body) return res.status(400).json({ error: 'subject_and_body_required' });
+  const info = db.prepare('INSERT INTO support_tickets (user_id, subject) VALUES (?,?)').run(req.user.id, String(subject).slice(0, 200));
+  db.prepare('INSERT INTO ticket_messages (ticket_id, sender_id, body) VALUES (?,?,?)').run(info.lastInsertRowid, req.user.id, body);
+  res.json({ ok: true, id: info.lastInsertRowid });
+});
+router.post('/support/tickets/:id/messages', requireAuth, (req, res) => {
+  const t = db.prepare('SELECT id FROM support_tickets WHERE id=? AND user_id=?').get(req.params.id, req.user.id);
+  if (!t) return res.status(404).json({ error: 'not_found' });
+  db.prepare('INSERT INTO ticket_messages (ticket_id, sender_id, body) VALUES (?,?,?)').run(t.id, req.user.id, String(req.body.body || '').slice(0, 4000));
+  db.prepare(`UPDATE support_tickets SET status='open', updated_at=datetime('now') WHERE id=?`).run(t.id);
+  res.json({ ok: true });
+});
+router.get('/kb', (req, res) => {
+  res.json({ articles: db.prepare('SELECT slug,title_ar,title_en,body_ar,body_en FROM kb_articles WHERE published=1 ORDER BY id').all() });
+});
+
+module.exports = router;
