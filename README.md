@@ -27,3 +27,7 @@ First registered account becomes the admin.
 - `lib/generators.js` + `lib/gen/*` - 25 tools + 10 modes
 - `routes/` - auth, app, billing, admin
 - `public/` - bilingual SPA (RTL/LTR)
+
+## Live deployments
+- Permanent (Cloudflare Pages + D1): https://auto-business-ai.pages.dev
+- Demo (Back4app, temporary URL): https://autobusinessai-hcm9p5m9.back4.app
