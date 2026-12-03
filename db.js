@@ -1,13 +1,36 @@
 // AUTO BUSINESS AI - database layer (SQLite, WAL mode, migrations)
-const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
 
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'autobusiness.db');
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
-const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+
+// Dual driver: Node's built-in node:sqlite (no native build) first, better-sqlite3 fallback.
+let db;
+try {
+  const { DatabaseSync } = require('node:sqlite');
+  const raw = new DatabaseSync(DB_PATH);
+  db = {
+    exec: (sql) => raw.exec(sql),
+    prepare: (sql) => {
+      const stmt = raw.prepare(sql);
+      return {
+        run: (...args) => { const r = stmt.run(...args); return { changes: Number(r.changes), lastInsertRowid: Number(r.lastInsertRowid) }; },
+        get: (...args) => stmt.get(...args),
+        all: (...args) => stmt.all(...args),
+      };
+    },
+  };
+  db.exec('PRAGMA journal_mode = WAL');
+  db.exec('PRAGMA foreign_keys = ON');
+  console.log('db driver: node:sqlite');
+} catch (e) {
+  const Database = require('better-sqlite3');
+  db = new Database(DB_PATH);
+  db.pragma('journal_mode = WAL');
+  db.pragma('foreign_keys = ON');
+  console.log('db driver: better-sqlite3');
+}
 
 const MIGRATIONS = [
   // v1 - core schema
@@ -218,8 +241,8 @@ function seedPlans() {
     ['business','الأعمال','Business',79,790,500,25,100,2000, JSON.stringify(['team','analytics','priority','advanced_reports']) ,3],
     ['enterprise','المؤسسات','Enterprise',199,1990,-1,25,-1,-1, JSON.stringify(['custom_limits','team_management','custom_integrations']) ,4],
   ];
-  const tx = db.transaction(() => rows.forEach(r => ins.run(...r)));
-  tx();
+  db.exec('BEGIN');
+  try { rows.forEach(r => ins.run(...r)); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
 migrate();
