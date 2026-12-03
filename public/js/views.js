@@ -120,6 +120,54 @@ async function submitAdvisor(ev) {
 
 
 function fmtMoney(n, cur) { return `${Number(n || 0).toLocaleString('en', { maximumFractionDigits: 2 })} ${cur || ''}`.trim(); }
+
+const STAGES = ['lead', 'contacted', 'negotiation', 'customer', 'lost'];
+async function pageCrm() {
+  if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
+  const data = await api('/crm').catch(() => ({ contacts: [], summary: { total: 0, by_stage: {}, pipeline_value: 0, followups_due: [] } }));
+  const s = data.summary || {};
+  const cur = state.user.currency || '';
+  return `<div class="toolbar"><h2>${t('crm')}</h2></div>
+  <div class="grid cols3">
+    <div class="card dash-stat"><div class="num">${s.total || 0}</div><div class="muted">${t('crm')}</div></div>
+    <div class="card dash-stat"><div class="num" style="font-size:1.1rem">${fmtMoney(s.pipeline_value, cur)}</div><div class="muted">${t('pipeline')}</div></div>
+    <div class="card dash-stat"><div class="num">${(s.followups_due || []).length}</div><div class="muted">${t('followups_due')}</div></div>
+  </div>
+  ${(s.followups_due || []).length ? `<div class="msg error">${t('followups_due')}: ${s.followups_due.map(f => esc(f.name)).join('، ')}</div>` : ''}
+  <h3 class="section-title">${t('add_contact')}</h3>
+  <form class="card" id="crm-form" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+    <div><label>${t('name')} *</label><input name="name" required style="width:150px"></div>
+    <div><label>${t('phone')}</label><input name="phone" style="width:120px"></div>
+    <div><label>${t('email')}</label><input name="email" style="width:150px"></div>
+    <div><label>${t('value_est')}</label><input name="value_est" type="number" min="0" step="0.01" style="width:110px"></div>
+    <div><label>${t('source')}</label><input name="source" style="width:100px"></div>
+    <div><label>${t('next_followup')}</label><input name="next_followup" type="date"></div>
+    <button class="btn sm" type="submit">${t('add_contact')}</button>
+  </form>
+  <div id="crm-msg"></div>
+  ${STAGES.map(st => `
+    <h3 class="section-title">${t('stage_' + st)} <span class="badge">${(s.by_stage || {})[st] || 0}</span></h3>
+    <div class="card">${(data.contacts || []).filter(c => c.stage === st).map(c => `
+      <div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);flex-wrap:wrap">
+        <strong>${esc(c.name)}</strong>
+        ${c.phone ? `<span class="muted" style="font-size:.82rem">${esc(c.phone)}</span>` : ''}
+        ${c.value_est ? `<span class="badge gold">${fmtMoney(c.value_est, cur)}</span>` : ''}
+        ${c.next_followup ? `<span class="muted" style="font-size:.75rem">⏰ ${esc(c.next_followup)}</span>` : ''}
+        <select onchange="moveCrmStage(${c.id}, this.value)" style="margin-inline-start:auto">${STAGES.map(x => `<option value="${x}" ${x === c.stage ? 'selected' : ''}>${t('stage_' + x)}</option>`).join('')}</select>
+        <button class="btn bad sm" onclick="deleteCrm(${c.id})">✕</button>
+      </div>`).join('') || `<p class="muted">${t('no_contacts')}</p>`}</div>`).join('')}`;
+}
+async function submitCrm(ev) {
+  ev.preventDefault(); const f = ev.target;
+  try {
+    await api('/crm', { body: { name: f.name.value, phone: f.phone.value, email: f.email.value, value_est: f.value_est.value || 0, source: f.source.value, next_followup: f.next_followup.value || undefined } });
+    render();
+  } catch (e) { document.getElementById('crm-msg').innerHTML = `<div class="msg error">${esc(e.message)}</div>`; }
+  return false;
+}
+async function moveCrmStage(id, stage) { await api(`/crm/${id}`, { method: 'PUT', body: { stage } }).catch(() => {}); render(); }
+async function deleteCrm(id) { await api(`/crm/${id}`, { method: 'DELETE' }).catch(() => {}); render(); }
+
 async function pageFinance() {
   if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
   const data = await api('/finance').catch(() => ({ entries: [], totals: { revenue: 0, expenses: 0, net: 0 }, monthly: [] }));
@@ -303,6 +351,7 @@ const routes = {
   'profile': () => pageProfile(),
   'advisor': () => pageAdvisor(),
   'finance': () => pageFinance(),
+  'crm': () => pageCrm(),
   'admin': (tab) => pageAdmin(tab),
 };
 
@@ -338,6 +387,8 @@ async function render() {
   if (vf) vf.addEventListener('submit', submitAdvisor);
   const ff = document.getElementById('finance-form');
   if (ff) ff.addEventListener('submit', submitFinance);
+  const cf = document.getElementById('crm-form');
+  if (cf) cf.addEventListener('submit', submitCrm);
   document.getElementById('engine-note').textContent = t('disclaimer');
 }
 

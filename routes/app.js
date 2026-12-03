@@ -80,6 +80,42 @@ router.post('/advisor/message', requireAuth, rateLimit({ windowMs: 60000, max: 1
   }
 });
 
+router.get('/crm', requireAuth, (req, res) => {
+  const contacts = db.prepare('SELECT * FROM crm_contacts WHERE user_id=? ORDER BY updated_at DESC LIMIT 300').all(req.user.id);
+  const today = new Date().toISOString().slice(0, 10);
+  const summary = { total: contacts.length, by_stage: {}, pipeline_value: 0, followups_due: [] };
+  for (const c of contacts) {
+    summary.by_stage[c.stage] = (summary.by_stage[c.stage] || 0) + 1;
+    if (c.stage !== 'lost' && c.stage !== 'customer') summary.pipeline_value += c.value_est;
+    if (c.next_followup && c.next_followup <= today && c.stage !== 'lost' && c.stage !== 'customer') summary.followups_due.push({ id: c.id, name: c.name, next_followup: c.next_followup });
+  }
+  res.json({ contacts, summary });
+});
+router.post('/crm', requireAuth, (req, res) => {
+  const b = req.body || {};
+  const name = String(b.name || '').trim().slice(0, 120);
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  const stage = ['lead', 'contacted', 'negotiation', 'customer', 'lost'].includes(b.stage) ? b.stage : 'lead';
+  const info = db.prepare("INSERT INTO crm_contacts (user_id, name, phone, email, stage, value_est, source, notes, next_followup) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run(req.user.id, name, String(b.phone || '').slice(0, 40), String(b.email || '').slice(0, 120), stage,
+      Math.max(0, Number(b.value_est) || 0), String(b.source || '').slice(0, 60), String(b.notes || '').slice(0, 500),
+      /^\d{4}-\d{2}-\d{2}$/.test(b.next_followup || '') ? b.next_followup : null);
+  res.json({ ok: true, id: info.lastInsertRowid });
+});
+router.put('/crm/:id', requireAuth, (req, res) => {
+  const b = req.body || {};
+  const stage = ['lead', 'contacted', 'negotiation', 'customer', 'lost'].includes(b.stage) ? b.stage : null;
+  db.prepare(`UPDATE crm_contacts SET name=COALESCE(?,name), phone=COALESCE(?,phone), email=COALESCE(?,email), stage=COALESCE(?,stage),
+    value_est=COALESCE(?,value_est), notes=COALESCE(?,notes), next_followup=?, updated_at=datetime('now') WHERE id=? AND user_id=?`)
+    .run(b.name ?? null, b.phone ?? null, b.email ?? null, stage, b.value_est != null ? Math.max(0, Number(b.value_est) || 0) : null,
+      b.notes ?? null, /^\d{4}-\d{2}-\d{2}$/.test(b.next_followup || '') ? b.next_followup : null, req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+router.delete('/crm/:id', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM crm_contacts WHERE id=? AND user_id=?').run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
 router.get('/finance', requireAuth, (req, res) => {
   const month = req.query.month;
   const entries = month

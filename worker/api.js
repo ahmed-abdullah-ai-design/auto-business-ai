@@ -195,6 +195,48 @@ export async function handleApi(request, env) {
     }
   }
 
+  // ---- CRM & sales (real user-entered data only) ----
+  if (path === '/api/crm' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const contacts = await db.all('SELECT * FROM crm_contacts WHERE user_id=? ORDER BY updated_at DESC LIMIT 300', user.id);
+    const today = new Date().toISOString().slice(0, 10);
+    const summary = { total: contacts.length, by_stage: {}, pipeline_value: 0, followups_due: [] };
+    for (const c of contacts) {
+      summary.by_stage[c.stage] = (summary.by_stage[c.stage] || 0) + 1;
+      if (c.stage !== 'lost' && c.stage !== 'customer') summary.pipeline_value += c.value_est;
+      if (c.next_followup && c.next_followup <= today && c.stage !== 'lost' && c.stage !== 'customer') summary.followups_due.push({ id: c.id, name: c.name, next_followup: c.next_followup });
+    }
+    return json({ contacts, summary });
+  }
+  if (path === '/api/crm' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const body = await readBody();
+    const name = String(body.name || '').trim().slice(0, 120);
+    if (!name) return json({ error: 'name_required' }, 400);
+    const stage = ['lead', 'contacted', 'negotiation', 'customer', 'lost'].includes(body.stage) ? body.stage : 'lead';
+    const info = await db.run("INSERT INTO crm_contacts (user_id, name, phone, email, stage, value_est, source, notes, next_followup) VALUES (?,?,?,?,?,?,?,?,?)",
+      user.id, name, String(body.phone || '').slice(0, 40), String(body.email || '').slice(0, 120), stage,
+      Math.max(0, Number(body.value_est) || 0), String(body.source || '').slice(0, 60), String(body.notes || '').slice(0, 500),
+      /^\d{4}-\d{2}-\d{2}$/.test(body.next_followup || '') ? body.next_followup : null);
+    return json({ ok: true, id: info.lastInsertRowid });
+  }
+  const crmMatch = path.match(/^\/api\/crm\/(\d+)$/);
+  if (crmMatch && method === 'PUT') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    const body = await readBody();
+    const stage = ['lead', 'contacted', 'negotiation', 'customer', 'lost'].includes(body.stage) ? body.stage : null;
+    await db.run(`UPDATE crm_contacts SET name=COALESCE(?,name), phone=COALESCE(?,phone), email=COALESCE(?,email), stage=COALESCE(?,stage),
+      value_est=COALESCE(?,value_est), notes=COALESCE(?,notes), next_followup=?, updated_at=datetime('now') WHERE id=? AND user_id=?`,
+      body.name ?? null, body.phone ?? null, body.email ?? null, stage, body.value_est != null ? Math.max(0, Number(body.value_est) || 0) : null,
+      body.notes ?? null, /^\d{4}-\d{2}-\d{2}$/.test(body.next_followup || '') ? body.next_followup : null, Number(crmMatch[1]), user.id);
+    return json({ ok: true });
+  }
+  if (crmMatch && method === 'DELETE') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    await db.run('DELETE FROM crm_contacts WHERE id=? AND user_id=?', Number(crmMatch[1]), user.id);
+    return json({ ok: true });
+  }
+
   // ---- finance (real user-entered data only) ----
   if (path === '/api/finance' && method === 'GET') {
     if (!user) return json({ error: 'auth_required' }, 401);

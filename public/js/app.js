@@ -26,6 +26,7 @@ const STR = {
     settings: 'الإعدادات', users: 'المستخدمون', payments: 'المدفوعات', audit: 'سجل التدقيق', stats: 'إحصاءات', plans_admin: 'الخطط',
     approve: 'تأكيد الدفع', reject: 'رفض', refund: 'استرداد', reply: 'رد', close: 'إغلاق',
     edit: 'تعديل', edit_done: 'تم التعديل', copy: 'نسخ', copied: 'اتنسخ', download: 'تحميل', print_pdf: 'طباعة / PDF',
+    crm: 'العملاء والمبيعات', stage_lead: 'مهتم', stage_contacted: 'تم التواصل', stage_negotiation: 'تفاوض', stage_customer: 'عميل', stage_lost: 'ضاع', pipeline: 'قيمة الصفقات المفتوحة', followups_due: 'متابعات مستحقة اليوم', add_contact: 'أضف عميلًا/مهتمًا', phone: 'الهاتف', value_est: 'قيمة متوقعة', source: 'المصدر', next_followup: 'المتابعة القادمة', no_contacts: 'لا جهات بعد — أضف أول عميل محتمل',
     finance: 'المالية', revenue: 'الإيرادات', expenses: 'المصاريف', net_profit: 'صافي الربح', add_entry: 'أضف قيدًا', kind: 'النوع', amount: 'المبلغ', category: 'البند', note: 'ملاحظة', date: 'التاريخ', monthly: 'آخر 6 شهور', no_entries: 'لا قيود بعد — أضف أول قيد من واقع عملك', break_even: 'نقطة التعادل الشهرية = المصاريف الشهرية ÷ هامش الربح لكل عملية',
     advisor: 'المستشار الذكي', advisor_sub: 'اسأل عن فكرتك أو مشروعك — الإجابات من الذكاء الاصطناعي الحقيقي وبتخص رصيدك', advisor_setup: 'المستشار غير مفعّل بعد: يحتاج مفتاح ذكاء اصطناعي (الإدارة ← الإعدادات ← ai_api_key). باقي الأدوات تعمل بالمحرك المحلي.', advisor_down: 'المستشار مشغول حاليًا (ضغط على مزوّد الذكاء). جرّب بعد قليل.', type_message: 'اكتب رسالتك…',
     add_task: 'أضف مهمة', due_date: 'تاريخ الاستحقاق', no_items: 'لا يوجد عناصر بعد', profile: 'الملف الشخصي', country: 'البلد', city: 'المدينة', currency: 'العملة', send: 'إرسال', open_thread: 'عرض المحادثة',
@@ -54,6 +55,7 @@ const STR = {
     settings: 'Settings', users: 'Users', payments: 'Payments', audit: 'Audit log', stats: 'Stats', plans_admin: 'Plans',
     approve: 'Approve payment', reject: 'Reject', refund: 'Refund', reply: 'Reply', close: 'Close',
     edit: 'Edit', edit_done: 'Done editing', copy: 'Copy', copied: 'Copied', download: 'Download', print_pdf: 'Print / PDF',
+    crm: 'CRM & Sales', stage_lead: 'Lead', stage_contacted: 'Contacted', stage_negotiation: 'Negotiation', stage_customer: 'Customer', stage_lost: 'Lost', pipeline: 'Open pipeline value', followups_due: 'Follow-ups due today', add_contact: 'Add contact', phone: 'Phone', value_est: 'Estimated value', source: 'Source', next_followup: 'Next follow-up', no_contacts: 'No contacts yet - add your first lead',
     finance: 'Finance', revenue: 'Revenue', expenses: 'Expenses', net_profit: 'Net profit', add_entry: 'Add entry', kind: 'Type', amount: 'Amount', category: 'Category', note: 'Note', date: 'Date', monthly: 'Last 6 months', no_entries: 'No entries yet - add your first real one', break_even: 'Monthly break-even = monthly expenses ÷ profit margin per sale',
     advisor: 'AI Advisor', advisor_sub: 'Ask about your idea or business - answers come from real AI and use your credits', advisor_setup: 'The advisor is not configured yet: it needs an AI key (Admin - Settings - ai_api_key). All other tools work on the local engine.', advisor_down: 'The advisor is busy right now (provider demand). Try again shortly.', type_message: 'Type your message…',
     add_task: 'Add task', due_date: 'Due date', no_items: 'Nothing here yet', profile: 'Profile', country: 'Country', city: 'City', currency: 'Currency', send: 'Send', open_thread: 'Open conversation',
@@ -89,6 +91,7 @@ function renderNav() {
     items.push(`<a href="#/tools" data-r="tools">${t('tools')}</a>`);
     items.push(`<a href="#/advisor" data-r="advisor">${t('advisor')}</a>`);
     items.push(`<a href="#/finance" data-r="finance">${t('finance')}</a>`);
+    items.push(`<a href="#/crm" data-r="crm">${t('crm')}</a>`);
     items.push(`<a href="#/projects" data-r="projects">${t('my_projects')}</a>`);
     items.push(`<a href="#/pricing" data-r="pricing">${t('pricing')}</a>`);
     items.push(`<a href="#/support" data-r="support">${t('support')}</a>`);
