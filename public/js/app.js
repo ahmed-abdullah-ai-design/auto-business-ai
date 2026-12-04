@@ -4,7 +4,7 @@ const state = { lang: localStorage.getItem('ab_lang') || 'ar', user: null, catal
 const STR = {
   ar: {
     tagline: 'من مجرد فكرة إلى مشروع حقيقي قابل للتنفيذ.',
-    login: 'تسجيل الدخول', register: 'إنشاء حساب', logout: 'خروج', dashboard: 'لوحة التحكم', tools: 'الأدوات', pricing: 'الأسعار', support: 'الدعم', admin: 'الإدارة',
+    login: 'تسجيل الدخول', register: 'إنشاء حساب', logout: 'خروج', dashboard: 'لوحة التحكم', tools: 'الأدوات', pricing: 'الباقات', support: 'الدعم', admin: 'الإدارة',
     hero_title_1: 'حوّل', hero_title_2: 'فكرتك', hero_title_3: 'إلى مشروع حقيقي',
     hero_sub: 'مولّد أعمال ذكي يبني لك خطة، هوية، تسويق وأدوات جاهزة للتنفيذ — بالعربية والإنجليزية.',
     cta_start: 'أنشئ مشروعك الآن', cta_plans: 'شوف الخطط',
