@@ -309,6 +309,7 @@ function pageLanding() {
     <a class="btn" href="#/register">${t('cta_start')}</a>
     <a class="btn ghost" href="#/pricing" style="margin-inline-start:10px">${t('cta_plans')}</a>
   </section>
+  ${startHereHTML(true)}
   <h2 class="section-title">${t('how_title')}</h2>
   <div class="grid cols3">
     <div class="card"><span class="step-num">1</span><h3>${s.how1}</h3><p>${s.how1d}</p></div>
@@ -325,6 +326,25 @@ function pageLanding() {
   <div class="card">${s.faq.map(([q, a]) => `<details class="faq-item"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
 }
 
+const FEAT_AR = { basic_reports: 'تقارير بسيطة', pro_plans: 'خطط احترافية', export: 'تحميل وطباعة', advanced_analysis: 'تحليل متقدم', marketing_plans: 'خطط تسويق', advanced_reports: 'تقارير متقدمة' };
+const FEAT_EN = { basic_reports: 'Basic reports', pro_plans: 'Pro plans', export: 'Download and print', advanced_analysis: 'Advanced analysis', marketing_plans: 'Marketing plans', advanced_reports: 'Advanced reports' };
+const featLabel = (f) => ((state.lang === 'ar' ? FEAT_AR : FEAT_EN)[f]) || String(f).replace(/_/g, ' ');
+const planLabel = (code) => ({ free: state.lang === 'ar' ? 'مجانية' : 'Free', starter: state.lang === 'ar' ? 'أساسية' : 'Basic', professional: state.lang === 'ar' ? 'بلس' : 'Plus' }[code] || code);
+const statusLabel = (s) => ({ draft: state.lang === 'ar' ? 'مسودة' : 'Draft', active: state.lang === 'ar' ? 'شغال' : 'Active', archived: state.lang === 'ar' ? 'مؤرشف' : 'Archived' }[s] || s);
+function startHereHTML(guest) {
+  const ar = state.lang === 'ar', first = !localStorage.getItem('ab_tour_done');
+  const L = (a) => guest ? '#/register' : a;
+  const steps = [
+    ['✍️', ar ? '١. اكتب فكرتك' : '1. Write your idea', ar ? 'اكتب فكرة مشروعك في سطرين، وخد خطة كاملة جاهزة.' : 'Write your idea in two lines and get a full plan.', L('#/mode/launch'), ar ? 'ابدأ الآن' : 'Start now'],
+    ['🛠️', ar ? '٢. جرّب أداة جاهزة' : '2. Try a ready tool', ar ? 'اختار اسم لمشروعك، أو اكتب خطة، أو احسب ميزانيتك.' : 'Pick a business name, write a plan, or budget.', L('#/tool/name-generator'), ar ? 'اختار اسم لمشروعك' : 'Name my business'],
+    ['💬', ar ? '٣. اسأل المستشار' : '3. Ask the advisor', ar ? 'اسأل أي سؤال عن مشروعك بالعربي وهيرد عليك.' : 'Ask any question about your business.', L('#/advisor'), ar ? 'اسأل الآن' : 'Ask now'],
+  ];
+  return `<section class="start-here"><h2>🚀 ${ar ? 'ابدأ من هنا' : 'Start here'} <small>${ar ? '(٣ خطوات بسيطة)' : '(3 simple steps)'}</small></h2>
+  <div class="grid cols3">${steps.map((s, i) => `<div class="card start-card"><div class="start-ico">${s[0]}</div><h3>${s[1]}</h3><p>${s[2]}</p>
+    <div class="start-btn-wrap">${i === 0 && first ? `<div class="tour-bubble">${ar ? 'اضغط هنا وابدأ ⬇️' : 'Tap here to begin ⬇️'}</div>` : ''}
+    <a class="btn start-big ${i === 0 ? 'pulse' : ''}" href="${s[3]}" onclick="localStorage.setItem('ab_tour_done','1')">${s[4]}</a></div></div>`).join('')}</div></section>`;
+}
+
 function plansHTML() {
   return state.plans.map(p => {
     const name = state.lang === 'ar' ? p.name_ar : p.name_en;
@@ -339,7 +359,7 @@ function plansHTML() {
         <li>${p.tools_limit < 0 ? '∞' : p.tools_limit} ${t('tools')}</li>
         <li>${p.projects_limit < 0 ? '∞' : p.projects_limit} ${t('my_projects')}</li>
         <li>${p.credits_monthly < 0 ? '∞' : p.credits_monthly} ${t('credits')}</li>
-        ${feats.map(f => `<li>${esc(f)}</li>`).join('')}
+        ${feats.map(f => `<li>${esc(featLabel(f))}</li>`).join('')}
       </ul>
       ${isCurrent ? `<span class="badge gold">${t('current_plan')}</span>` : (p.price_monthly > 0 ? `<button class="btn sm" onclick="subscribe('${p.code}')">${t('choose')}</button>` : '')}
     </div>`;
