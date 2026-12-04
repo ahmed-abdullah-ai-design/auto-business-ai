@@ -640,13 +640,24 @@ async function pageAdmin(tab) {
     body = `<table class="data"><tr><th>ID</th><th>Email</th><th>Name</th><th>Role</th><th>Status</th><th></th></tr>${users.map(u => `
       <tr><td>${u.id}</td><td>${esc(u.email)}</td><td>${esc(u.name)}</td><td>${esc(u.role)}</td><td>${esc(u.status)}</td>
       <td><button class="btn ghost sm" onclick="toggleUser(${u.id},'${u.status}')">${u.status === 'active' ? '⛔' : '✅'}</button>
-      <button class="btn ghost sm" onclick="toggleRole(${u.id},'${u.role}')">⇄</button></td></tr>`).join('')}</table>`;
+      <button class="btn ghost sm" onclick="toggleRole(${u.id},'${u.role}')">⇄</button>
+      <select id="ap-${u.id}" style="width:auto;display:inline-block"><option value="starter">Basic</option><option value="professional">Plus</option></select>
+      <button class="btn sm" data-email="${esc(u.email)}" onclick="adminActivateUser(${u.id}, this.dataset.email)">تفعيل باقة / Activate plan</button></td></tr>`).join('')}</table>`;
   } else if (tab === 'payments') {
     const { payments } = await api('/admin/payments');
-    body = `<table class="data"><tr><th>ID</th><th>User</th><th>Plan</th><th>Amount</th><th>Method</th><th>Status</th><th></th></tr>${payments.map(p => `
+    const pend = payments.filter(p => p.status === 'pending');
+    window._pend = pend;
+    const pendHTML = pend.length ? pend.map(p => `<div class="card" style="margin-bottom:14px;border:2px solid var(--gold)">
+      <div style="font-size:1.1rem"><b>${esc(p.user_name || '')}</b> · ${esc(p.email)}</div>
+      <div style="font-size:1.4rem;margin:8px 0;color:var(--gold)"><b>${esc(p.plan_name_ar || p.plan_code || '')} / ${esc(p.plan_name_en || '')}</b> - ${esc(p.amount)} ${esc(p.currency || 'EGP')}</div>
+      <div>${esc(p.reference || '-')}</div>
+      <div class="muted" style="font-size:.8rem">#${p.id} · ${esc(p.created_at)}</div>
+      <button class="btn" style="width:100%;font-size:1.2rem;padding:16px;margin-top:12px" onclick="confirmActivate(${p.id})">تفعيل الباقة / Activate plan</button>
+      <button class="btn bad" style="width:100%;margin-top:10px;padding:12px" onclick="confirmReject(${p.id})">رفض / Reject</button></div>`).join('') : `<p class="muted">لا توجد طلبات دفع معلقة / No pending payments.</p>`;
+    body = `<h3 style="margin-bottom:10px">طلبات الدفع المعلقة / Pending payments (${pend.length})</h3>${pendHTML}<h3 style="margin:18px 0 10px">السجل / History</h3><div style="overflow-x:auto"><table class="data"><tr><th>ID</th><th>User</th><th>Plan</th><th>Amount</th><th>Method</th><th>Status</th><th></th></tr>${payments.filter(p => p.status !== 'pending').map(p => `
       <tr><td>${p.id}</td><td>${esc(p.email)}</td><td>${esc(p.plan_code || '')}</td><td>${p.amount} ${esc(p.currency)}</td><td>${esc(p.method)}</td>
       <td><span class="badge ${p.status === 'paid' ? 'ok' : p.status === 'pending' ? 'gold' : 'bad'}">${esc(p.status)}</span></td>
-      <td>${p.status === 'pending' ? `<button class="btn sm" onclick="reviewPayment(${p.id},'paid')">✓</button> <button class="btn bad sm" onclick="reviewPayment(${p.id},'failed')">✕</button>` : ''}</td></tr>`).join('')}</table>`;
+      <td></td></tr>`).join('')}</table></div>`;
   } else if (tab === 'plans_admin') {
     const { plans } = await api('/billing/plans');
     body = plans.map(p => `<form class="card" onsubmit="return savePlan(event,'${p.code}')" style="max-width:none;margin-bottom:12px">
@@ -677,6 +688,21 @@ async function pageAdmin(tab) {
 }
 async function toggleUser(id, status) { await api(`/admin/users/${id}`, { method: 'PUT', body: { status: status === 'active' ? 'suspended' : 'active' } }); render(); }
 async function toggleRole(id, role) { await api(`/admin/users/${id}`, { method: 'PUT', body: { role: role === 'admin' ? 'user' : 'admin' } }); render(); }
+async function confirmActivate(id) {
+  const p = (window._pend || []).find(x => x.id === id) || {};
+  const label = (p.user_name || p.email || '') + ' - ' + (p.plan_name_en || p.plan_code || '') + ' - ' + p.amount + ' ' + (p.currency || 'EGP');
+  if (!confirm('تأكيد تفعيل الباقة؟ / Activate this plan?\n' + label)) return;
+  try { await reviewPayment(id, 'paid'); } catch (e) { alert((e.data && e.data.error) || e.message); }
+}
+async function confirmReject(id) {
+  if (!confirm('رفض طلب الدفع؟ / Reject this payment?')) return;
+  try { await reviewPayment(id, 'failed'); } catch (e) { alert((e.data && e.data.error) || e.message); }
+}
+async function adminActivateUser(uid, email) {
+  const sel = document.getElementById('ap-' + uid), code = sel.value;
+  if (!confirm('تفعيل ' + sel.options[sel.selectedIndex].text + ' للمستخدم؟ / Activate for ' + email + '?')) return;
+  try { await api('/admin/users/' + uid + '/activate', { body: { plan_code: code } }); alert('تم / Done'); render(); } catch (e) { alert((e.data && e.data.error) || e.message); }
+}
 async function reviewPayment(id, status) { await api(`/admin/payments/${id}/review`, { body: { status } }); render(); }
 async function savePlan(ev, code) {
   ev.preventDefault();
