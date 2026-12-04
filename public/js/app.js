@@ -127,22 +127,25 @@ function renderNav() {
   const items = [];
   if (u) {
     items.push(`<a href="#/dash" data-r="dash"><i class="ni">🏠</i><span>${t('dashboard')}</span></a>`);
-    items.push(`<a href="#/modes" data-r="modes"><i class="ni">🧩</i><span>${t('modes_title')}</span></a>`);
+    items.push(`<a href="#/wizard" data-r="wizard"><i class="ni">➕</i><span>${state.lang === 'en' ? 'New project' : 'مشروع جديد'}</span></a>`);
     items.push(`<a href="#/tools" data-r="tools"><i class="ni">🛠️</i><span>${t('tools')}</span></a>`);
     items.push(`<a href="#/advisor" data-r="advisor"><i class="ni">🧠</i><span>${t('advisor')}</span></a>`);
+    items.push(`<a href="#/projects" data-r="projects"><i class="ni">📁</i><span>${t('my_projects')}</span></a>`);
+    items.push(`<button type="button" class="more-btn" onclick="document.body.classList.toggle('more-open')">⋯ ${state.lang === 'en' ? 'More' : 'المزيد'}</button><div class="nav-more">`);
+    items.push(`<a href="#/modes" data-r="modes"><i class="ni">🧩</i><span>${t('modes_title')}</span></a>`);
     items.push(`<a href="#/board" data-r="board"><i class="ni">👥</i><span>${t('board')}</span></a>`);
     items.push(`<a href="#/finance" data-r="finance"><i class="ni">💰</i><span>${t('finance')}</span></a>`);
     items.push(`<a href="#/crm" data-r="crm"><i class="ni">🤝</i><span>${t('crm')}</span></a>`);
     items.push(`<a href="#/documents" data-r="documents"><i class="ni">📄</i><span>${t('documents')}</span></a>`);
     items.push(`<a href="#/skills" data-r="skills"><i class="ni">🎓</i><span>${t('skills')}</span></a>`);
     items.push(`<a href="#/workspaces" data-r="workspaces"><i class="ni">🏢</i><span>${t('workspaces')}</span></a>`);
-    items.push(`<a href="#/projects" data-r="projects"><i class="ni">📁</i><span>${t('my_projects')}</span></a>`);
     items.push(`<a href="#/pricing" data-r="pricing"><i class="ni">💎</i><span>${t('pricing')}</span></a>`);
     items.push(`<a href="#/payments" data-r="payments"><i class="ni">🧾</i><span>${state.lang === 'en' ? 'My payments' : 'مدفوعاتي'}</span></a>`);
     items.push(`<a href="#/support" data-r="support"><i class="ni">🛟</i><span>${t('support')}</span></a>`);
     items.push(`<a href="#/notifications" data-r="notifications">🔔${state.unread ? ` <span class="badge gold">${state.unread}</span>` : ''}</a>`);
     items.push(`<a href="#/profile" data-r="profile"><i class="ni">👤</i><span>${t('profile')}</span></a>`);
     if (u.role === 'admin') items.push(`<a href="#/admin" data-r="admin"><i class="ni">⚙️</i><span>${t('admin')}</span></a>`);
+    items.push('</div>');
   } else {
     items.push(`<a href="#/pricing" data-r="pricing"><i class="ni">💎</i><span>${t('pricing')}</span></a>`);
   }
@@ -150,13 +153,17 @@ function renderNav() {
   let mb = document.getElementById('menu-btn');
   if (!mb) { mb = document.createElement('button'); mb.id = 'menu-btn'; mb.type = 'button'; document.getElementById('nav').before(mb);
     mb.onclick = () => document.body.classList.toggle('menu-open');
-    document.getElementById('nav').addEventListener('click', e => { if (e.target.closest('a')) document.body.classList.remove('menu-open'); }); }
+    document.getElementById('nav').addEventListener('click', e => { if (e.target.closest('a')) { document.body.classList.remove('menu-open'); document.body.classList.remove('more-open'); } }); }
   mb.innerHTML = '☰ ' + (state.lang === 'ar' ? 'القائمة' : 'Menu');
   mb.style.display = u ? '' : 'none';
   document.body.classList.toggle('has-menu', !!u);
   document.getElementById('auth-area').innerHTML = u
     ? `<span class="badge gold">${esc(u.name || u.email)}</span> <button class="btn ghost sm" onclick="doLogout()">${t('logout')}</button>`
     : `<a class="btn ghost sm" href="#/login">${t('login')}</a> <a class="btn sm" href="#/register">${t('register')}</a>`;
+  let bb = document.getElementById('bottom-bar');
+  if (!bb) { bb = document.createElement('div'); bb.id = 'bottom-bar'; document.body.appendChild(bb); }
+  bb.style.display = u ? '' : 'none';
+  bb.innerHTML = [['#/dash', '🏠', state.lang === 'en' ? 'Home' : 'الرئيسية'], ['#/wizard', '➕', state.lang === 'en' ? 'New' : 'مشروع جديد'], ['#/tools', '🛠️', state.lang === 'en' ? 'Tools' : 'الأدوات'], ['#/advisor', '🧠', state.lang === 'en' ? 'Advisor' : 'المستشار']].map(x => `<a href="${x[0]}"><span>${x[1]}</span>${x[2]}</a>`).join('');
   const r = (location.hash.replace('#/', '').split('/')[0]) || 'home';
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('active', a.dataset.r === r));
 }
@@ -335,11 +342,12 @@ function startHereHTML(guest) {
   const ar = state.lang === 'ar', first = !localStorage.getItem('ab_tour_done');
   const L = (a) => guest ? '#/register' : a;
   const steps = [
-    ['✍️', ar ? '١. اكتب فكرتك' : '1. Write your idea', ar ? 'اكتب فكرة مشروعك في سطرين، وخد خطة كاملة جاهزة.' : 'Write your idea in two lines and get a full plan.', L('#/mode/launch'), ar ? 'ابدأ الآن' : 'Start now'],
+    ['✍️', ar ? '١. اكتب فكرتك' : '1. Write your idea', ar ? 'اكتب فكرة مشروعك في سطرين، وخد خطة كاملة جاهزة.' : 'Write your idea in two lines and get a full plan.', L('#/wizard'), ar ? 'ابدأ الآن' : 'Start now'],
     ['🛠️', ar ? '٢. جرّب أداة جاهزة' : '2. Try a ready tool', ar ? 'اختار اسم لمشروعك، أو اكتب خطة، أو احسب ميزانيتك.' : 'Pick a business name, write a plan, or budget.', L('#/tool/name-generator'), ar ? 'اختار اسم لمشروعك' : 'Name my business'],
     ['💬', ar ? '٣. اسأل المستشار' : '3. Ask the advisor', ar ? 'اسأل أي سؤال عن مشروعك بالعربي وهيرد عليك.' : 'Ask any question about your business.', L('#/advisor'), ar ? 'اسأل الآن' : 'Ask now'],
   ];
-  return `<section class="start-here"><h2>🚀 ${ar ? 'ابدأ من هنا' : 'Start here'} <small>${ar ? '(٣ خطوات بسيطة)' : '(3 simple steps)'}</small></h2>
+  const resume = (!guest && typeof wizInProgress === 'function' && wizInProgress()) ? `<a class="resume-card" href="#/wizard">📝 ${ar ? 'عندك مشروع لسه ما خلصتوش، كمّل من حيث وقفت ←' : 'You have an unfinished project. Continue where you stopped →'}</a>` : '';
+  return `${resume}<section class="start-here"><h2>🚀 ${ar ? 'ابدأ من هنا' : 'Start here'} <small>${ar ? '(٣ خطوات بسيطة)' : '(3 simple steps)'}</small></h2>
   <div class="grid cols3">${steps.map((s, i) => `<div class="card start-card"><div class="start-ico">${s[0]}</div><h3>${s[1]}</h3><p>${s[2]}</p>
     <div class="start-btn-wrap">${i === 0 && first ? `<div class="tour-bubble">${ar ? 'اضغط هنا وابدأ ⬇️' : 'Tap here to begin ⬇️'}</div>` : ''}
     <a class="btn start-big ${i === 0 ? 'pulse' : ''}" href="${s[3]}" onclick="localStorage.setItem('ab_tour_done','1')">${s[4]}</a></div></div>`).join('')}</div></section>`;
