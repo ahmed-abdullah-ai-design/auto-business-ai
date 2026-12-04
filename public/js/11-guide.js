@@ -12,14 +12,6 @@
     const x = T[L()];
     return '<section id="guide-video" class="card guide-card"><h3>' + x.t + '</h3><p class="muted">' + x.d + '</p><div class="guide-video"><video controls playsinline preload="metadata" poster="/media/5-guide-poster.jpg" src="/media/10-guide.webm">' + x.fallback + '</video></div></section>';
   }
-  const D = {
-    ar: { t: 'شاهد تجربة حقيقية بمشروع كامل', d: 'فيديو بيجرّب الأداة على مشروع حقيقي: مطبخ منزلي في الزقازيق. من التسجيل لحزمة الإطلاق ومجلس الإدارة والمالية والعملاء وعرض العمل. النتايج ظاهرة زي ما طلعت، ومكتوب جنب كل نتيجة هي من الذكاء الاصطناعي ولا من المحرك المحلي.' },
-    en: { t: 'Watch a real project, start to finish', d: 'A video that tries the tool on a real project: a home kitchen in Zagazig. From sign-up to the launch pack, board, finance, CRM and a proposal. Results are shown as they appeared, labeled AI or local engine.' }
-  };
-  function demoCard() {
-    const x = D[L()];
-    return '<section id="demo-video" class="card guide-card"><h3>' + x.t + '</h3><p class="muted">' + x.d + '</p><div class="guide-video"><video controls playsinline preload="metadata" poster="/media/2-6-demo-poster.jpg" src="/media/1-12-demo.webm">' + T[L()].fallback + '</video></div></section>';
-  }
   const H = {
     ar: {
       'القناة': 'ده المكان اللي هتوصل منه لعملائك وتبيع فيه، مش قناة يوتيوب. مثلًا: واتساب، فيسبوك، إنستغرام، تيك توك، محل أو معرض، أو موقع. اكتب قناة أو اتنين بس.',
@@ -106,7 +98,7 @@
     }
     if (nav) nav.querySelectorAll('a[data-guide]').forEach(a => a.classList.toggle('active', r === 'guide'));
     if (r === 'guide') {
-      if (!app.querySelector('#guide-video')) app.innerHTML = '<div class="toolbar"><h2>' + T[L()].page + '</h2></div>' + demoCard() + card(true);
+      if (!app.querySelector('#guide-video')) app.innerHTML = '<div class="toolbar"><h2>' + T[L()].page + '</h2></div>' + card(true);
       return;
     }
     if (app.querySelector('#guide-video')) return;
