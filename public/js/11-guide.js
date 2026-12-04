@@ -155,3 +155,215 @@
   new MutationObserver(() => { const x = C[L()]; if (paBuilt !== L()) { const was = panel.classList.contains('open'); paBuilt = ''; paBuild(); if (was) panel.classList.add('open'); } }).observe(document.getElementById('nav') || document.body, { childList: true, subtree: false });
   run();
 })();
+
+// ===== Phase 1 UX: simple wording, credit cost, dashboard calm, exports, password reset =====
+(function () {
+  'use strict';
+  const L = () => (typeof state !== 'undefined' && state.lang === 'en') ? 'en' : 'ar';
+  const S = {
+    ar: {
+      emailOff: 'التنبيهات على إيميلك لسه مش شغّالة. كل تنبيهاتك بتوصلك هنا جوه الموقع، ومفيش حاجة بتضيع.',
+      cost: 'تكلفة العملية دي: ١ رصيد', bal: 'رصيدك الحالي', zero: 'رصيدك خلص. رقّي باقتك عشان تكمل.', up: 'شوف الباقات',
+      chip: 'رصيدك', board: 'إيه معنى الأدوار دي؟ المدير التنفيذي (CEO): الصورة الكبيرة والأولويات. المدير المالي (CFO): الفلوس والتكاليف والربح. مدير التسويق (CMO): العملاء والإعلانات. مدير التشغيل (COO): التنفيذ اليومي. كلهم مستشارين بالذكاء الاصطناعي، وبيدّوك توصيات بس.',
+      roles: { CEO: 'المدير التنفيذي', CFO: 'المدير المالي', CMO: 'مدير التسويق', COO: 'مدير التشغيل' },
+      pdf: 'حفظ PDF', xl: 'Excel', xlFin: 'تصدير Excel', exH: 'من المتصفح اختار "حفظ كـ PDF" في نافذة الطباعة.',
+      forgot: 'نسيت كلمة السر؟', fTitle: 'استعادة كلمة السر', fHelp: 'اكتب إيميلك. طلبك هيوصل لإدارة الموقع، وهتبعتلك رابط جديد على واتساب أو تيليجرام. الرابط صالح ساعة واحدة ويشتغل مرة واحدة.',
+      send: 'ابعت الطلب', fDone: 'تمام. لو الإيميل ده مسجل عندنا، طلبك وصل للإدارة وهتبعتلك رابط إعادة التعيين على واتساب أو تيليجرام. مفيش إيميل تلقائي بيتبعت.',
+      rTitle: 'كلمة سر جديدة', pw: 'كلمة السر الجديدة (٨ حروف على الأقل)', pw2: 'أعد كتابتها', save: 'حفظ كلمة السر', mism: 'الكلمتين مش متطابقتين', short: 'كلمة السر لازم تكون ٨ حروف على الأقل',
+      bad: 'الرابط ده منتهي أو اتستخدم قبل كده. اطلب رابط جديد.', ok: 'تم تغيير كلمة السر. سجّل دخولك بالجديدة.', login: 'تسجيل الدخول', back: 'رجوع',
+      aTitle: 'طلبات استعادة كلمة السر', mk: 'إنشاء رابط', waiting: 'منتظر', made: 'الرابط اتعمل', cp: 'نسخ', aNote: 'ابعت الرابط للمستخدم بنفسك على واتساب أو تيليجرام. صالح ساعة ومرة واحدة.',
+      vid: 'شاهد شرح الموقع (فيديو)', fin: 'المالية: ملخص', fHint: 'اضغط للعرض'
+    },
+    en: {
+      emailOff: 'Email alerts are not switched on yet. All your alerts reach you here inside the site, nothing is lost.',
+      cost: 'Cost of this action: 1 credit', bal: 'Your balance', zero: 'You are out of credits. Upgrade your plan to continue.', up: 'See plans',
+      chip: 'Credits', board: 'What do these roles mean? CEO (chief executive): the big picture and priorities. CFO (chief financial officer): money, costs and profit. CMO (chief marketing officer): customers and marketing. COO (chief operating officer): day-to-day execution. They are AI advisors and give recommendations only.',
+      roles: { CEO: 'chief executive', CFO: 'chief financial officer', CMO: 'chief marketing officer', COO: 'chief operating officer' },
+      pdf: 'Save PDF', xl: 'Excel', xlFin: 'Export Excel', exH: 'In the print window choose "Save as PDF".',
+      forgot: 'Forgot your password?', fTitle: 'Reset your password', fHelp: 'Enter your email. Your request goes to the site admin, who will send you a new link on WhatsApp or Telegram. The link works once and lasts one hour.',
+      send: 'Send request', fDone: 'Done. If this email is registered, your request reached the admin and you will get a reset link on WhatsApp or Telegram. No automatic email is sent.',
+      rTitle: 'New password', pw: 'New password (at least 8 characters)', pw2: 'Type it again', save: 'Save password', mism: 'The two passwords do not match', short: 'Password must be at least 8 characters',
+      bad: 'This link has expired or was already used. Ask for a new one.', ok: 'Password changed. Log in with the new one.', login: 'Log in', back: 'Back',
+      aTitle: 'Password reset requests', mk: 'Create link', waiting: 'waiting', made: 'link created', cp: 'Copy', aNote: 'Send the link to the user yourself on WhatsApp or Telegram. It lasts one hour and works once.',
+      vid: 'Watch the site walkthrough (video)', fin: 'Finance summary', fHint: 'tap to open'
+    }
+  };
+  const X = () => S[L()];
+  const RAW = {
+    ar: { modern: 'عصري', classic: 'كلاسيكي', arabic: 'عربي', low: 'منخفضة', medium: 'متوسطة', high: 'عالية', open: 'مفتوحة', closed: 'مغلقة', monthly: 'شهري', yearly: 'سنوي', income: 'إيراد', expense: 'مصروف', revenue: 'إيراد', expenses: 'مصروف' },
+    en: { modern: 'Modern', classic: 'Classic', arabic: 'Arabic' }
+  };
+  const route = () => { const p = location.hash.replace(/^#\/?/, '').split('/'); return [p[0] || '', p[1] || '']; };
+  const credits = () => (typeof state !== 'undefined' && state.user && typeof state.user.credits === 'number') ? state.user.credits : null;
+  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const css = document.createElement('style');
+  css.textContent = '#cred-chip{display:inline-block;background:rgba(212,175,55,.15);border:1px solid var(--gold,#d4af37);color:var(--gold,#d4af37)!important;border-radius:999px;padding:2px 10px;font-weight:700;font-size:.85rem;white-space:nowrap}.cost-line{margin:12px 0 0;padding:8px 12px;border:1px dashed var(--border,#334);border-radius:8px;font-size:.88rem}.cost-line b{color:var(--gold,#d4af37)}.cost-line.zero{border-color:var(--bad,#e55);color:var(--bad,#e55)}.cost-line a{color:var(--gold,#d4af37)}.p1-det{margin:14px 0}.p1-det>summary{cursor:pointer;font-weight:700;padding:10px 14px;background:var(--card,#16213a);border:1px solid var(--border,#334);border-radius:10px;list-style:revert}.p1-det[open]>summary{margin-bottom:10px}.board-roles{font-size:.9rem;line-height:1.8;margin:10px 0}.p1-page{max-width:460px;margin:40px auto}.p1-ok{color:var(--ok,#4c9)}.p1-bad{color:var(--bad,#e55)}.p1-link{width:100%;direction:ltr;font-size:.8rem}';
+  document.head.appendChild(css);
+
+  // ---- exports ----
+  function csvEsc(v) { v = String(v == null ? '' : v).replace(/\r?\n/g, ' ').trim(); return /[",;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function downloadCsv(name, rows) {
+    const body = '\uFEFF' + rows.map(r => r.map(csvEsc).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([body], { type: 'text/csv;charset=utf-8' }));
+    a.download = name.replace(/[^\w\u0600-\u06FF-]+/g, '_').slice(0, 60) + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  window.abExportCsv = function () {
+    const box = document.getElementById('result-box'); if (!box) return;
+    const rows = []; let title = (state.lastResult && state.lastResult.title) || 'report';
+    box.querySelectorAll('h1,h2,h3,h4,p,li,tr').forEach(el => {
+      const tg = el.tagName;
+      if (tg === 'TR') rows.push([...el.children].map(c => c.textContent.trim()));
+      else if (tg === 'LI') rows.push(['', el.textContent.trim()]);
+      else if (/^H/.test(tg)) { rows.push([]); rows.push([el.textContent.trim()]); }
+      else if (!el.closest('table,li')) rows.push([el.textContent.trim()]);
+    });
+    downloadCsv(title, rows);
+  };
+  window.abExportPdf = function () {
+    const box = document.getElementById('result-box'); if (!box) return;
+    const title = (state.lastResult && state.lastResult.title) || 'AUTO BUSINESS AI';
+    const w = window.open('', '_blank');
+    if (!w) { window.print(); return; }
+    w.document.write('<!doctype html><html lang="' + L() + '" dir="' + (L() === 'ar' ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"><title>' + E(title) + '</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#111;margin:24px;line-height:1.7}h1,h2,h3{color:#0b1b3a}table{border-collapse:collapse;width:100%;margin:10px 0}td,th{border:1px solid #999;padding:6px;text-align:start}th{background:#eee}.hd{border-bottom:3px solid #d4af37;margin-bottom:14px;padding-bottom:6px;font-weight:700;color:#0b1b3a}</style></head><body><div class="hd">AUTO BUSINESS AI</div><h1>' + E(title) + '</h1>' + box.innerHTML + '</body></html>');
+    w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch (e) {} }, 400);
+  };
+  async function financeCsv() {
+    const d = await api('/finance').catch(() => ({ entries: [] }));
+    const es = d.entries || []; if (!es.length) return;
+    const keys = Object.keys(es[0]).filter(k => !/^(user_id|id)$/.test(k));
+    downloadCsv('finance', [keys].concat(es.map(e => keys.map(k => e[k]))));
+  }
+
+  // ---- password reset pages ----
+  function forgotPage() {
+    const x = X();
+    return '<div class="card p1-page"><h2>' + x.fTitle + '</h2><p class="muted">' + x.fHelp + '</p><form id="forgot-form"><input name="email" type="email" required placeholder="email@example.com"><div id="p1-msg" style="margin-top:10px"></div><button class="btn" style="margin-top:12px" type="submit">' + x.send + '</button></form><p style="margin-top:12px"><a href="#/login" style="color:var(--gold)">' + x.back + '</a></p></div>';
+  }
+  function resetPage(token) {
+    const x = X();
+    return '<div class="card p1-page"><h2>' + x.rTitle + '</h2><form id="reset-form" data-token="' + E(token) + '"><label>' + x.pw + '</label><input name="p1" type="password" minlength="8" required autocomplete="new-password"><label>' + x.pw2 + '</label><input name="p2" type="password" minlength="8" required autocomplete="new-password"><div id="p1-msg" style="margin-top:10px"></div><button class="btn" style="margin-top:12px" type="submit">' + x.save + '</button></form></div>';
+  }
+  try { routes['forgot'] = () => forgotPage(); routes['reset'] = (a) => resetPage(a || ''); } catch (e) {}
+  document.addEventListener('submit', async ev => {
+    const f = ev.target, x = X();
+    if (f.id !== 'forgot-form' && f.id !== 'reset-form') return;
+    ev.preventDefault();
+    const msg = document.getElementById('p1-msg'), btn = f.querySelector('button'); btn.disabled = true;
+    try {
+      if (f.id === 'forgot-form') {
+        await api('/auth/forgot', { body: { email: f.email.value.trim() } });
+        f.innerHTML = '<p class="p1-ok">' + x.fDone + '</p>';
+      } else {
+        if (f.p1.value !== f.p2.value) { msg.innerHTML = '<span class="p1-bad">' + x.mism + '</span>'; return; }
+        if (f.p1.value.length < 8) { msg.innerHTML = '<span class="p1-bad">' + x.short + '</span>'; return; }
+        await api('/auth/reset', { body: { token: f.dataset.token, password: f.p1.value } });
+        f.innerHTML = '<p class="p1-ok">' + x.ok + '</p><a class="btn" href="#/login">' + x.login + '</a>';
+      }
+    } catch (e) {
+      const c = e && e.data && e.data.error;
+      msg.innerHTML = '<span class="p1-bad">' + (c === 'invalid_token' ? x.bad : c === 'rate_limited' ? '⏳' : E(c || e.message)) + '</span>';
+    } finally { btn.disabled = false; }
+  });
+
+  async function adminReset(app) {
+    const x = X();
+    if (app.querySelector('#reset-admin')) return;
+    const holder = document.createElement('div'); holder.id = 'reset-admin';
+    const tabs = app.querySelector('.tabs');
+    if (!tabs) return;
+    tabs.insertAdjacentElement('afterend', holder);
+    let d; try { d = await api('/admin/reset-requests'); } catch (e) { holder.remove(); return; }
+    const items = d.items || [];
+    if (!items.length) { holder.remove(); return; }
+    holder.innerHTML = '<div class="card" style="border-color:var(--gold,#d4af37)"><h3>🔑 ' + x.aTitle + '</h3><p class="muted" style="font-size:.85rem">' + x.aNote + '</p>' + items.map(i => '<div style="padding:8px 0;border-top:1px solid var(--border)" data-id="' + i.id + '"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b dir="ltr">' + E(i.email) + '</b><span class="muted" style="font-size:.75rem">' + E(i.requested_at) + ' · ' + (i.state === 'waiting' ? x.waiting : x.made) + '</span><button class="btn sm" style="margin-inline-start:auto" data-mk="' + i.id + '">' + x.mk + '</button></div><div class="lk"></div></div>').join('') + '</div>';
+    holder.querySelectorAll('[data-mk]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const r = await api('/admin/reset-requests/' + b.dataset.mk + '/link', { method: 'POST', body: {} });
+        const url = location.origin + r.path;
+        const box = b.closest('[data-id]').querySelector('.lk');
+        box.innerHTML = '<input class="p1-link" readonly value="' + E(url) + '" style="margin-top:8px"><button class="btn ghost sm" style="margin-top:6px" type="button">' + x.cp + '</button>';
+        const inp = box.querySelector('input'); inp.onfocus = () => inp.select();
+        box.querySelector('button').onclick = () => { inp.select(); try { navigator.clipboard.writeText(url); } catch (e) { document.execCommand('copy'); } };
+      } catch (e) { b.disabled = false; }
+    });
+  }
+
+  // ---- the page patcher ----
+  function patch() {
+    const app = document.getElementById('app'), nav = document.getElementById('nav'); if (!app) return;
+    const x = X(), [r, arg] = route(), c = credits();
+    // credits chip
+    if (nav) {
+      const has = nav.querySelector('#cred-chip');
+      if (c !== null && typeof state !== 'undefined' && state.user) {
+        if (!has) { const a = document.createElement('a'); a.id = 'cred-chip'; a.href = '#/pricing'; nav.appendChild(a); }
+        const chip = nav.querySelector('#cred-chip'), txt = x.chip + ': ' + c;
+        if (chip.textContent !== txt) chip.textContent = txt;
+      } else if (has) has.remove();
+    }
+    // credit cost line
+    app.querySelectorAll('#gen-form,#board-form,#doc-form,#advisor-form').forEach(f => {
+      let line = f.parentNode.querySelector('.cost-line[data-for="' + f.id + '"]');
+      if (c === null) { if (line) line.remove(); return; }
+      if (!line) {
+        line = document.createElement('div'); line.className = 'cost-line'; line.dataset.for = f.id;
+        const target = f.id === 'advisor-form' ? f : (f.querySelector('button[type=submit]') || f);
+        if (f.id === 'advisor-form') f.insertAdjacentElement('beforebegin', line); else target.insertAdjacentElement('beforebegin', line);
+      }
+      const html = c < 1 ? x.zero + ' <a href="#/pricing">' + x.up + '</a>' : x.cost + ' · ' + x.bal + ': <b>' + c + '</b>';
+      if (line.dataset.v !== html) { line.dataset.v = html; line.innerHTML = html; line.classList.toggle('zero', c < 1); }
+    });
+    // notifications wording
+    if (r === 'notifications') app.querySelectorAll('.msg').forEach(m => { if (/smtp/i.test(m.textContent)) m.textContent = x.emailOff; });
+    // raw option values
+    app.querySelectorAll('select').forEach(sel => {
+      const map = RAW[L()] || {};
+      [...sel.options].forEach(o => { const k = o.value.toLowerCase(); if (map[k] && o.text.trim().toLowerCase() === k) o.text = map[k]; });
+    });
+    app.querySelectorAll('#gen-form label').forEach(lb => { if (/\((modern\/classic\/arabic)\)/.test(lb.textContent)) lb.textContent = lb.textContent.replace(/\s*\(modern\/classic\/arabic\)/, ''); });
+    // board explanation
+    if (r === 'board' && !app.querySelector('.board-roles')) {
+      const p = app.querySelector('p.muted'); if (p) p.insertAdjacentHTML('afterend', '<div class="card board-roles">' + x.board + '</div>');
+    }
+    if (L() === 'ar') app.querySelectorAll('#result-box h3,#result-box h4,#result-box strong,#result-box h2').forEach(h => {
+      if (h.dataset.role) return; const m = h.textContent.trim().match(/^(CEO|CFO|CMO|COO)\b/);
+      if (m) { h.dataset.role = '1'; h.textContent = h.textContent.trim() + ' (' + x.roles[m[1]] + ')'; }
+    });
+    // export buttons
+    const dl = app.querySelector('#result-box') && [...app.querySelectorAll('button')].find(b => /downloadResult/.test(b.getAttribute('onclick') || ''));
+    if (dl && !dl.parentNode.querySelector('.exp-btn')) {
+      dl.insertAdjacentHTML('afterend', '<button class="btn ghost sm exp-btn" onclick="abExportPdf()" title="' + E(x.exH) + '">📄 ' + x.pdf + '</button><button class="btn ghost sm exp-btn" onclick="abExportCsv()">📊 ' + x.xl + '</button>');
+    }
+    if (r === 'finance' && !app.querySelector('#fin-export')) {
+      const h = app.querySelector('h2'); if (h) { const b = document.createElement('button'); b.id = 'fin-export'; b.className = 'btn ghost sm'; b.type = 'button'; b.textContent = '📊 ' + x.xlFin; b.onclick = financeCsv; h.insertAdjacentElement('afterend', b); }
+    }
+    // login: forgot link
+    if (r === 'login') { const f = app.querySelector('#auth-form'); if (f && !f.querySelector('#forgot-link')) f.insertAdjacentHTML('beforeend', '<p style="margin-top:8px;font-size:.85rem"><a id="forgot-link" href="#/forgot" style="color:var(--gold)">' + x.forgot + '</a></p>'); }
+    // admin reset requests
+    if (r === 'admin' && (arg === '' || arg === 'users' || arg === 'stats')) adminReset(app);
+    // dashboard: calmer
+    if (r === 'dash') {
+      const g = app.querySelector('#guide-video');
+      if (g && !g.dataset.p1) { g.dataset.p1 = '1'; const h = g.querySelector('h3'); if (h) h.remove(); g.innerHTML = '<details><summary style="cursor:pointer;font-weight:700">🎬 ' + x.vid + '</summary><div style="margin-top:10px">' + g.innerHTML + '</div></details>'; }
+      const fa = [...app.querySelectorAll('h2.section-title')].find(h => h.querySelector('a[href="#/finance"]'));
+      if (fa && !fa.dataset.p1) {
+        fa.dataset.p1 = '1'; const grid = fa.nextElementSibling;
+        if (grid && grid.classList.contains('grid')) {
+          const d = document.createElement('details'); d.className = 'p1-det';
+          d.innerHTML = '<summary>💰 ' + x.fin + ' <span class="muted" style="font-weight:400;font-size:.8rem">(' + x.fHint + ')</span></summary>';
+          fa.insertAdjacentElement('beforebegin', d); d.appendChild(fa); d.appendChild(grid);
+        }
+      }
+    }
+  }
+  let busy = false;
+  const go = () => { if (busy) return; busy = true; try { patch(); } catch (e) {} finally { setTimeout(() => { busy = false; }, 0); } };
+  new MutationObserver(go).observe(document.getElementById('app'), { childList: true, subtree: true });
+  new MutationObserver(go).observe(document.getElementById('nav'), { childList: true });
+  window.addEventListener('hashchange', () => setTimeout(go, 80));
+  setInterval(go, 1500);
+  go();
+})();
