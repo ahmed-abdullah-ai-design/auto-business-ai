@@ -53,6 +53,14 @@ async function activatePayment(db, paymentId, newStatus, reviewerId) {
   return true;
 }
 
+async function simplifyPlans(db) {
+  if (await auth.getSetting(db, 'plans_simple_v1', '') === '1') return;
+  await db.run(`UPDATE plans SET name_ar='أساسي', name_en='Basic', price_monthly=2, price_annual=20, credits_monthly=100 WHERE code='starter'`);
+  await db.run(`UPDATE plans SET name_ar='بلس', name_en='Plus', price_monthly=5, price_annual=50, credits_monthly=500 WHERE code='professional'`);
+  await db.run(`UPDATE plans SET active=0 WHERE code IN ('business','enterprise')`);
+  await auth.setSetting(db, 'plans_simple_v1', '1');
+}
+
 export async function handleApi(request, env) {
   const db = makeDb(env.DB);
   const url = new URL(request.url);
@@ -629,9 +637,11 @@ export async function handleApi(request, env) {
 
   // ---- billing ----
   if (path === '/api/billing/plans' && method === 'GET') {
+    await simplifyPlans(db);
     return json({ plans: await db.all('SELECT code,name_ar,name_en,price_monthly,price_annual,generations_limit,tools_limit,projects_limit,credits_monthly,features FROM plans WHERE active=1 ORDER BY sort_order') });
   }
   if (path === '/api/billing/subscribe' && method === 'POST') {
+    await simplifyPlans(db);
     if (!user) return json({ error: 'auth_required' }, 401);
     const { plan_code, period, method: payMethod, reference } = await readBody();
     const plan = await db.get('SELECT * FROM plans WHERE code=? AND active=1', String(plan_code || ''));
@@ -742,4 +752,4 @@ export async function handleApi(request, env) {
   }
 
   return json({ error: 'not_found' }, 404);
-}
+  }
