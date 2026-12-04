@@ -58,10 +58,10 @@ async function activatePayment(db, paymentId, newStatus, reviewerId) {
 }
 
 const DEFAULT_PAY_INSTR = [
-  'Pay by Vodafone Cash or InstaPay, then enter your transfer reference below.',
+  'Pay by Vodafone Cash or InstaPay, then enter your name or the phone you paid from below.',
   'Vodafone Cash: [OWNER: ADD YOUR NUMBER IN ADMIN > SETTINGS > manual_payment_instructions]',
   'InstaPay: [OWNER: ADD YOUR INSTAPAY ADDRESS IN ADMIN > SETTINGS > manual_payment_instructions]',
-  'ادفع عبر فودافون كاش أو إنستا باي ثم اكتب رقم العملية بالأسفل. يتم تفعيل خطتك بعد تأكيد التحويل.'
+  'ادفع عبر فودافون كاش أو إنستا باي ثم اكتب اسمك أو رقم موبايلك اللي حولت منه بالأسفل. يتم تفعيل خطتك بعد تأكيد التحويل.'
 ].join('\n');
 
 async function notifyOwner(db, text) {
@@ -77,6 +77,11 @@ async function notifyOwner(db, text) {
 }
 
 async function simplifyPlans(db) {
+  if (await auth.getSetting(db, 'plans_egp_v1', '') !== '1') {
+    await db.run(`UPDATE plans SET price_monthly=99, price_annual=990 WHERE code='starter'`);
+    await db.run(`UPDATE plans SET price_monthly=249, price_annual=2490 WHERE code='professional'`);
+    await auth.setSetting(db, 'plans_egp_v1', '1');
+  }
   if (await auth.getSetting(db, 'plans_simple_v2', '') === '1') return;
   await db.run(`UPDATE plans SET name_ar='أساسي', name_en='Basic', price_monthly=2, price_annual=20, credits_monthly=100 WHERE code='starter'`);
   await db.run(`UPDATE plans SET name_ar='بلس', name_en='Plus', price_monthly=5, price_annual=50, credits_monthly=500 WHERE code='professional'`);
@@ -679,9 +684,9 @@ export async function handleApi(request, env) {
     if (plan.code === 'free') return json({ error: 'free_is_default' }, 400);
     const amount = period === 'annual' ? plan.price_annual : plan.price_monthly;
     const info = await db.run('INSERT INTO payments (user_id, plan_id, amount, currency, method, status, reference) VALUES (?,?,?,?,?,?,?)',
-      user.id, plan.id, amount, 'USD', ['manual', 'provider'].includes(payMethod) ? payMethod : 'manual', 'pending', String(reference || '').slice(0, 200));
+      user.id, plan.id, amount, 'EGP', ['manual', 'provider'].includes(payMethod) ? payMethod : 'manual', 'pending', String(reference || '').slice(0, 200));
     await auth.audit(db, user.id, 'payment_request', 'payment', info.lastInsertRowid, `${plan.code}/${period || 'monthly'}/${amount}`, ip);
-    await notifyOwner(db, `${user.email} requested ${plan.name_en} ($${amount}). Ref: ${String(reference || '-').slice(0, 60)}. Review it in Admin > Payments.`);
+    await notifyOwner(db, `${user.email} requested ${plan.name_en} (${amount} EGP). Ref: ${String(reference || '-').slice(0, 60)}. Review it in Admin > Payments.`);
     return json({ ok: true, payment_id: info.lastInsertRowid, status: 'pending',
       instructions: await auth.getSetting(db, 'manual_payment_instructions', '') || DEFAULT_PAY_INSTR });
   }
