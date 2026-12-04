@@ -67,13 +67,13 @@ async function pageCheckout(code) {
   const ins = await api('/billing/instructions').catch(() => ({ instructions: '', vodafone: '', instapay: '' }));
   window._payIns = ins;
   const en = state.lang === 'en';
-  return `<div class="toolbar"><h2>${en ? 'Subscribe' : 'الاشتراك'}: ${esc(en ? p.name_en : p.name_ar)} - $${p.price_monthly}${en ? '/month' : ' شهريًا'}</h2></div>
+  return `<div class="toolbar"><h2>${en ? 'Subscribe' : 'الاشتراك'}: ${esc(en ? p.name_en : p.name_ar)} - ${p.price_monthly} EGP${en ? '/month' : ' شهريًا'}</h2></div>
   <div class="card"><h3>${en ? 'Step 1: send the payment' : 'الخطوة 1: حوّل المبلغ'}</h3>
   <div style="margin:8px 0"><label style="display:block;margin:6px 0"><input type="radio" style="width:auto;display:inline-block;margin-inline-end:8px" name="pay-method" value="Vodafone Cash" checked onchange="showPayIns()"> Vodafone Cash</label>
   <label style="display:block;margin:6px 0"><input type="radio" style="width:auto;display:inline-block;margin-inline-end:8px" name="pay-method" value="InstaPay" onchange="showPayIns()"> InstaPay</label></div>
   <pre id="pay-ins" style="white-space:pre-wrap;font-family:inherit;margin:8px 0;padding:10px;border:1px solid var(--border);border-radius:10px">${esc((ins.instructions ? ins.instructions + '\n' : '') + ins.vodafone)}</pre>
-  <h3 style="margin-top:14px">${en ? 'Step 2: enter your transfer reference' : 'الخطوة 2: اكتب رقم العملية'}</h3>
-  <input id="pay-ref" placeholder="${en ? 'Transfer reference / receipt number' : 'رقم العملية / الإيصال'}" maxlength="120" style="width:100%;margin:8px 0">
+  <h3 style="margin-top:14px">${en ? 'Step 2: tell us who paid' : 'الخطوة 2: اكتب اسمك أو رقم موبايلك'}</h3>
+  <input id="pay-ref" placeholder="$اسمك أو رقم موبايلك اللي حولت منه / Your name or the phone you paid from" maxlength="120" style="width:100%;margin:8px 0">
   <div class="muted" style="font-size:.85rem">${en ? 'Your plan is activated after the owner confirms the transfer.' : 'تفعل الخطة بعد تأكيد التحويل من صاحب الموقع.'}</div>
   <button class="btn" style="margin-top:12px" onclick="submitCheckout('${esc(p.code)}')">${en ? 'I have paid' : 'تم الدفع'}</button>
   <div id="pay-msg" class="msg error" style="display:none;margin-top:10px"></div></div>`;
@@ -86,7 +86,7 @@ async function submitCheckout(code) {
   const method = (document.querySelector('input[name=pay-method]:checked') || {}).value || 'Vodafone Cash';
   const ref = (document.getElementById('pay-ref').value || '').trim();
   const msg = document.getElementById('pay-msg');
-  if (ref.length < 3) { msg.style.display = 'block'; msg.textContent = state.lang === 'en' ? 'Please enter the transfer reference.' : 'اكتب رقم العملية.'; return; }
+  if (ref.length < 3) { msg.style.display = 'block'; msg.textContent = state.lang === 'en' ? 'Please enter your name or the phone you paid from.' : 'اكتب اسمك أو رقم موبايلك اللي حولت منه.'; return; }
   try { await api('/billing/subscribe', { body: { plan_code: code, period: 'monthly', method: 'manual', reference: method + ' | ' + ref } }); location.hash = '#/payments'; }
   catch (e) { msg.style.display = 'block'; msg.textContent = (e.data && e.data.error) || e.message; }
 }
@@ -97,9 +97,9 @@ async function pageMyPayments() {
   const label = s => ({ pending: en ? '⏳ Waiting for confirmation' : '⏳ في انتظار التأكيد', paid: en ? '✅ Confirmed, plan active' : '✅ تم التأكيد والخطة مفعلة', failed: en ? '❌ Rejected' : '❌ مرفوض', refunded: en ? 'Refunded' : 'مسترد' }[s] || s);
   return `<div class="toolbar"><h2>${en ? 'My payments' : 'مدفوعاتي'}</h2><a class="btn sm" href="#/pricing">${t('pricing')}</a></div>
   <div class="card">${payments.map(p => `<div style="padding:10px 0;border-bottom:1px solid var(--border)">
-    <div><b>${esc(en ? (p.plan_name_en || '') : (p.plan_name_ar || ''))}</b> - $${esc(p.amount)}</div>
+    <div><b>${esc(en ? (p.plan_name_en || '') : (p.plan_name_ar || ''))}</b> - ${esc(p.amount)} ${esc(p.currency || 'EGP')}</div>
     <div>${label(p.status)}</div>
-    <div class="muted" style="font-size:.8rem">${en ? 'Reference' : 'رقم العملية'}: ${esc(p.reference || '-')} · ${esc(p.created_at)}</div></div>`).join('') || `<p class="muted">${en ? 'No payments yet.' : 'لا توجد مدفوعات.'}</p>`}</div>`;
+    <div class="muted" style="font-size:.8rem">${en ? 'Paid from' : 'حوّلت من'}: ${esc(p.reference || '-')} · ${esc(p.created_at)}</div></div>`).join('') || `<p class="muted">${en ? 'No payments yet.' : 'لا توجد مدفوعات.'}</p>`}</div>`;
 }
 
 
