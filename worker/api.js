@@ -282,7 +282,7 @@ export async function handleApi(request, env) {
     if (!message) return json({ error: 'message_required' }, 400);
     const lang = (body.lang || user.preferred_lang || 'ar') === 'en' ? 'en' : 'ar';
     if (!(await aiw.aiEnabled(db, env))) return json({ error: 'advisor_setup_required', detail: 'AI_API_KEY not configured' }, 503);
-    if ((await auth.creditBalance(db, user.id)) <= 0) return json({ error: 'no_credits' }, 402);
+    if (!(await spendCredit(db, user.id, 'advisor'))) return json({ error: 'no_credits' }, 402);
     await db.run('INSERT INTO ai_conversations (user_id, role, message) VALUES (?,?,?)', user.id, 'user', message);
     const projects = await db.all('SELECT title, idea, status FROM business_projects WHERE user_id=? ORDER BY updated_at DESC LIMIT 5', user.id);
     const saved = await db.all('SELECT title, tool_code FROM saved_tools WHERE user_id=? ORDER BY created_at DESC LIMIT 5', user.id);
@@ -297,10 +297,10 @@ export async function handleApi(request, env) {
       const reply = await aiw.chat(cfg, [{ role: 'system', content: sys }, ...history.map((m) => ({ role: m.role, content: m.message }))], { maxTokens: 1200 });
       if (!reply) throw new Error('empty reply from provider');
       await db.run('INSERT INTO ai_conversations (user_id, role, message) VALUES (?,?,?)', user.id, 'assistant', reply);
-      await auth.addCredits(db, user.id, -1, 'advisor');
       await db.run("INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,'advisor',1)", user.id, 'advisor');
       return json({ ok: true, reply, engine: 'ai', remaining_credits: await auth.creditBalance(db, user.id) });
     } catch (e) {
+      await auth.addCredits(db, user.id, 1, 'refund:advisor');
       return json({ error: 'advisor_unavailable', detail: String(e.message || e).slice(0, 150) }, 502);
     }
   }
@@ -314,16 +314,16 @@ export async function handleApi(request, env) {
       const used = (await db.get(`SELECT COUNT(*) c FROM ai_usage WHERE user_id=? AND date(created_at)=date('now')`, user.id)).c;
       if (used >= plan.generations_limit) return json({ error: 'limit_reached', plan: plan.code, limit: plan.generations_limit }, 402);
     }
-    if ((await auth.creditBalance(db, user.id)) <= 0) return json({ error: 'no_credits' }, 402);
     const body = await readBody();
     const lang = (body.lang || user.preferred_lang || 'ar') === 'en' ? 'en' : 'ar';
     const input = {};
     ['business', 'stage', 'challenge', 'market', 'notes'].forEach((k) => { if (body.input && body.input[k]) input[k] = String(body.input[k]).slice(0, 500); });
     if (!input.business) return json({ error: 'missing_field', field: 'business' }, 400);
+    if (!(await spendCredit(db, user.id, 'board'))) return json({ error: 'no_credits' }, 402);
     const aiOn = await aiw.aiEnabled(db, env);
     const chatFn = aiOn ? async (msgs, maxTokens) => { const cfg = await aiw.aiConfig(db, env); return aiw.chat(cfg, msgs, { maxTokens }); } : null;
-    const out = await board.runBoard(input, lang, chatFn);
-    await auth.addCredits(db, user.id, -1, 'board');
+    let out;
+    try { out = await board.runBoard(input, lang, chatFn); } catch (e) { await auth.addCredits(db, user.id, 1, 'refund:board'); throw e; }
     await db.run('INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,?,1)', user.id, 'mode', 'board');
     const result = { title: (lang === 'ar' ? 'مجلس الإدارة: ' : 'Board of Agents: ') + input.business.slice(0, 60), sections: out.sections, engine: out.engine, generated_at: new Date().toISOString() };
     await db.run('INSERT INTO saved_tools (user_id, tool_code, title, input, output) VALUES (?,?,?,?,?)', user.id, 'board', result.title, JSON.stringify(input), JSON.stringify(result));
@@ -419,7 +419,7 @@ export async function handleApi(request, env) {
       const used = (await db.get(`SELECT COUNT(*) c FROM ai_usage WHERE user_id=? AND date(created_at)=date('now')`, user.id)).c;
       if (used >= plan.tools_limit) return json({ error: 'limit_reached', plan: plan.code, limit: plan.tools_limit }, 402);
     }
-    if ((await auth.creditBalance(db, user.id)) <= 0) return json({ error: 'no_credits' }, 402);
+    if (!(await spendCredit(db, user.id, `doc:${kind}`))) return json({ error: 'no_credits' }, 402);
     const lang = (body.lang || user.preferred_lang || 'ar') === 'en' ? 'en' : 'ar';
     const input = typeof body.input === 'object' && body.input ? body.input : {};
     let md = docgen.renderDocument(kind, input, lang);
@@ -435,7 +435,6 @@ export async function handleApi(request, env) {
     const title = docgen.docTitle(kind, input, lang);
     const info = await db.run('INSERT INTO documents (user_id, kind, title, input, content_md, engine) VALUES (?,?,?,?,?,?)',
       user.id, kind, title, JSON.stringify(input).slice(0, 4000), md, engine);
-    await auth.addCredits(db, user.id, -1, `doc:${kind}`);
     await db.run('INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,?,1)', user.id, 'doc', kind);
     return json({ ok: true, id: info.lastInsertRowid, title, content_md: md, engine, remaining_credits: await auth.creditBalance(db, user.id) });
   }
@@ -885,4 +884,4 @@ export async function handleApi(request, env) {
   }
 
   return json({ error: 'not_found' }, 404);
-}
+                 }
