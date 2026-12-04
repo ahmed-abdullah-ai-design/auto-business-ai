@@ -1,4 +1,4 @@
-// AUTO BUSINESS AI - Worker API (Cloudflare Pages Functions / Workers).
+// EDARA | إدارة - Worker API (Cloudflare Pages Functions / Workers).
 // Ported from the Express routes; same endpoints and behavior, D1-backed.
 import { makeDb } from './dbw.js';
 import * as auth from './authw.js';
@@ -107,7 +107,7 @@ async function notifyOwner(db, text) {
   try {
     const tok = await auth.getSetting(db, 'telegram_bot_token', '');
     const chat = await auth.getSetting(db, 'telegram_chat_id', '');
-    if (tok && chat) await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: 'AUTO BUSINESS AI: ' + text }) });
+    if (tok && chat) await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: 'EDARA: ' + text }) });
   } catch (e) {}
 }
 
@@ -289,8 +289,8 @@ export async function handleApi(request, env) {
     const openTasks = await db.all('SELECT title, due_date FROM tasks WHERE user_id=? AND done=0 ORDER BY due_date LIMIT 5', user.id);
     const history = (await db.all('SELECT role, message FROM ai_conversations WHERE user_id=? ORDER BY id DESC LIMIT 11', user.id)).reverse();
     const sys = (lang === 'ar'
-      ? 'أنت مستشار أعمال ذكي داخل منصة AUTO BUSINESS AI. أجب بالعربية بشكل عملي ومحدد وقابل للتنفيذ. استخدم سياق المستخدم (مشاريعه ومهامه) عندما يكون مفيدًا. لا تعد بأرباح ولا تختلق أرقام سوق؛ وضّح الافتراضات.'
-      : 'You are the AI business advisor inside AUTO BUSINESS AI. Answer in English, practical, specific, actionable. Use the user context (projects, tasks) when helpful. Never promise profits or invent market figures; state assumptions.')
+      ? 'أنت مستشار أعمال ذكي داخل منصة EDARA | إدارة. أجب بالعربية بشكل عملي ومحدد وقابل للتنفيذ. استخدم سياق المستخدم (مشاريعه ومهامه) عندما يكون مفيدًا. لا تعد بأرباح ولا تختلق أرقام سوق؛ وضّح الافتراضات.'
+      : 'You are the AI business advisor inside EDARA. Answer in English, practical, specific, actionable. Use the user context (projects, tasks) when helpful. Never promise profits or invent market figures; state assumptions.')
       + `\nUser context: name=${user.name || ''}, plan=${user.plan_code || 'free'}, projects=${JSON.stringify(projects)}, recent_work=${JSON.stringify(saved)}, open_tasks=${JSON.stringify(openTasks)}`;
     try {
       const cfg = await aiw.aiConfig(db, env);
@@ -884,4 +884,4 @@ export async function handleApi(request, env) {
   }
 
   return json({ error: 'not_found' }, 404);
-                 }
+                }
