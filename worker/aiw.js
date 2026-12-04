@@ -73,7 +73,7 @@ export async function chat(cfg, messages, { maxTokens = 2000, plain = true } = {
   if (!list.length) return null;
   const errors = [];
   for (const p of list) {
-    try { return await callProvider(p, messages, maxTokens); }
+    try { const out = await callProvider(p, messages, maxTokens); return plain ? out.replace(/\*\*/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*---+\s*$/gm, '') : out; }
     catch (e) { errors.push(e.message); }
   }
   throw new Error('AI provider error: ' + errors.join(' | ').slice(0, 300));
