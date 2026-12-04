@@ -1,30 +1,64 @@
-// Worker AI provider integration (async config from env vars, falling back to admin settings).
-// Same contract as lib/ai.js: returns null when no key is configured so callers label results honestly.
+// Worker AI provider integration with a free-model fallback chain.
+// Order: Groq gpt-oss-120b -> Groq gpt-oss-20b -> OpenRouter free model (if key) -> the legacy provider (AI_API_KEY / admin settings).
+// Same contract as lib/ai.js: returns null when no provider is configured so callers label results honestly.
 import { getSetting } from './authw.js';
 
 export async function aiConfig(db, env) {
-  return {
-    key: env.AI_API_KEY || (await getSetting(db, 'ai_api_key', '')),
-    baseUrl: env.AI_BASE_URL || (await getSetting(db, 'ai_base_url', 'https://api.openai.com/v1')),
-    model: env.AI_MODEL || (await getSetting(db, 'ai_model', 'gpt-4o-mini')),
-  };
+  const providers = [];
+  const groq = env.GROQ_API_KEY || (await getSetting(db, 'groq_api_key', ''));
+  if (groq) {
+    const base = 'https://api.groq.com/openai/v1';
+    providers.push({ name: 'groq-120b', key: groq, baseUrl: base, model: 'openai/gpt-oss-120b', reasoning: 'low' });
+    providers.push({ name: 'groq-20b', key: groq, baseUrl: base, model: 'openai/gpt-oss-20b', reasoning: 'low' });
+  }
+  const orKey = env.OPENROUTER_API_KEY || (await getSetting(db, 'openrouter_api_key', ''));
+  if (orKey) providers.push({ name: 'openrouter', key: orKey, baseUrl: 'https://openrouter.ai/api/v1', model: env.OPENROUTER_MODEL || 'openai/gpt-oss-120b:free' });
+  const legacyKey = env.AI_API_KEY || (await getSetting(db, 'ai_api_key', ''));
+  if (legacyKey) {
+    providers.push({
+      name: 'legacy', key: legacyKey,
+      baseUrl: env.AI_BASE_URL || (await getSetting(db, 'ai_base_url', 'https://api.openai.com/v1')),
+      model: env.AI_MODEL || (await getSetting(db, 'ai_model', 'gpt-4o-mini')),
+    });
+  }
+  return { providers, key: providers.length ? providers[0].key : '' };
 }
 
 export async function aiEnabled(db, env) {
-  return Boolean(env.AI_API_KEY || (await getSetting(db, 'ai_api_key', '')));
+  const c = await aiConfig(db, env);
+  return c.providers.length > 0;
+}
+
+async function callProvider(p, messages, maxTokens) {
+  const body = { model: p.model, messages, max_tokens: Math.max(maxTokens * 4, 4096), temperature: 0.7 };
+  if (p.reasoning) body.reasoning_effort = p.reasoning;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 45000);
+  try {
+    const res = await fetch(`${p.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'Authorization': `Bearer ${p.key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new Error(`${p.name} ${res.status}: ${text.slice(0, 160)}`);
+    }
+    const data = await res.json();
+    let content = data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : null;
+    if (content) content = content.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    if (!content) throw new Error(`${p.name} empty reply`);
+    return content;
+  } finally { clearTimeout(timer); }
 }
 
 export async function chat(cfg, messages, { maxTokens = 2000 } = {}) {
-  if (!cfg.key) return null;
-  const res = await fetch(`${cfg.baseUrl.replace(/\/$/, '')}/chat/completions`, {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${cfg.key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: cfg.model, messages, max_tokens: Math.max(maxTokens * 4, 4096), temperature: 0.7 }),
-  });
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`AI provider error ${res.status}: ${text.slice(0, 200)}`);
+  const list = cfg && cfg.providers ? cfg.providers : [];
+  if (!list.length) return null;
+  const errors = [];
+  for (const p of list) {
+    try { return await callProvider(p, messages, maxTokens); }
+    catch (e) { errors.push(e.message); }
   }
-  const data = await res.json();
-  return data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : null;
+  throw new Error('AI provider error: ' + errors.join(' | ').slice(0, 300));
 }
