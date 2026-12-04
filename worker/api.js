@@ -14,6 +14,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 async function ensureResetTable(db) {
   await db.run(`CREATE TABLE IF NOT EXISTS password_resets (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, email TEXT, token_hash TEXT, requested_at TEXT DEFAULT CURRENT_TIMESTAMP, expires_at TEXT, used_at TEXT)`);
 }
+async function ensureGoalsTable(db) {
+  await db.run(`CREATE TABLE IF NOT EXISTS goals (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, title TEXT NOT NULL, progress INTEGER NOT NULL DEFAULT 0, due_date TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+}
 async function sha256hex(str) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -688,6 +691,41 @@ export async function handleApi(request, env) {
     return json({ ok: true });
   }
 
+  // ---- goals (EDARA Workspace) ----
+  if (path === '/api/goals' && method === 'GET') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    await ensureGoalsTable(db);
+    return json({ goals: await db.all('SELECT id, title, progress, due_date, created_at FROM goals WHERE user_id=? ORDER BY progress >= 100, id DESC LIMIT 100', user.id) });
+  }
+  if (path === '/api/goals' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    await ensureGoalsTable(db);
+    const { title, due_date } = await readBody();
+    const tt = String(title || '').trim().slice(0, 200);
+    if (!tt) return json({ error: 'title_required' }, 400);
+    const cnt = await db.get('SELECT COUNT(*) c FROM goals WHERE user_id=?', user.id);
+    if (cnt && cnt.c >= 100) return json({ error: 'too_many_goals' }, 429);
+    const dd = /^\d{4}-\d{2}-\d{2}$/.test(String(due_date || '')) ? String(due_date) : null;
+    const info = await db.run('INSERT INTO goals (user_id, title, due_date) VALUES (?,?,?)', user.id, tt, dd);
+    return json({ ok: true, id: info.lastInsertRowid });
+  }
+  const goalMatch = path.match(/^\/api\/goals\/(\d+)$/);
+  if (goalMatch && method === 'PUT') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    await ensureGoalsTable(db);
+    const body = await readBody();
+    const pr = Math.max(0, Math.min(100, Math.round(Number(body.progress))));
+    if (!Number.isFinite(pr)) return json({ error: 'bad_progress' }, 400);
+    await db.run('UPDATE goals SET progress=? WHERE id=? AND user_id=?', pr, Number(goalMatch[1]), user.id);
+    return json({ ok: true, progress: pr });
+  }
+  if (goalMatch && method === 'DELETE') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    await ensureGoalsTable(db);
+    await db.run('DELETE FROM goals WHERE id=? AND user_id=?', Number(goalMatch[1]), user.id);
+    return json({ ok: true });
+  }
+
   // ---- notifications ----
   if (path === '/api/notifications' && method === 'GET') {
     if (!user) return json({ error: 'auth_required' }, 401);
@@ -884,4 +922,4 @@ export async function handleApi(request, env) {
   }
 
   return json({ error: 'not_found' }, 404);
-                }
+}
