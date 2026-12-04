@@ -369,3 +369,68 @@
   setInterval(go, 1500);
   go();
 })();
+
+
+// ===== EDARA Workspace: goals section on the dashboard =====
+(function () {
+  'use strict';
+  var ar = function () { return !(typeof state !== 'undefined' && state.lang === 'en'); };
+  var T = {
+    ar: { kick: 'EDARA Workspace', h: '🎯 أهدافي', ph: 'اكتب هدف (مثال: أول ١٠ عملاء)', add: 'إضافة هدف', none: 'مفيش أهداف لسه. ضيف أول هدف.', del: 'حذف', fail: 'حصلت مشكلة، حاول تاني.' },
+    en: { kick: 'EDARA Workspace', h: '🎯 My goals', ph: 'Write a goal (e.g. first 10 customers)', add: 'Add goal', none: 'No goals yet. Add your first one.', del: 'Delete', fail: 'Something went wrong, try again.' }
+  };
+  var busy = false;
+  function X() { return T[ar() ? 'ar' : 'en']; }
+  function row(g) {
+    var p = Math.max(0, Math.min(100, Number(g.progress) || 0));
+    return '<div class="goal-row" data-id="' + g.id + '" style="padding:10px 0;border-bottom:1px solid var(--border)">' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1;min-width:140px">' + esc(g.title) + '</b>' +
+      (g.due_date ? '<span class="muted" style="font-size:.75rem">' + esc(g.due_date) + '</span>' : '') +
+      '<span class="badge ' + (p >= 100 ? 'ok' : 'gold') + '">' + p + '%</span></div>' +
+      '<div style="height:8px;background:var(--panel2);border-radius:6px;margin:8px 0;overflow:hidden"><div style="height:100%;width:' + p + '%;background:linear-gradient(90deg,#f1cf7a,var(--gold))"></div></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+      [0, 25, 50, 75, 100].map(function (v) { return '<button type="button" class="btn ghost sm" data-gp="' + v + '">' + v + '%</button>'; }).join('') +
+      '<button type="button" class="btn ghost sm" data-gd="1" style="margin-inline-start:auto">' + X().del + '</button></div></div>';
+  }
+  async function render(box) {
+    var res;
+    try { res = await api('/goals'); } catch (e) { return; }
+    var list = (res && res.goals) || [];
+    var x = X();
+    box.innerHTML = '<h2 class="section-title">' + x.h + '</h2><div class="card">' +
+      '<form id="goal-form" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><input name="title" required maxlength="200" placeholder="' + x.ph + '" style="flex:1;min-width:180px"><input name="due_date" type="date"><button class="btn sm" type="submit">' + x.add + '</button></form>' +
+      '<div id="goal-msg"></div>' + (list.map(row).join('') || '<p class="muted">' + x.none + '</p>') + '</div>';
+    box.querySelector('#goal-form').onsubmit = async function (ev) {
+      ev.preventDefault(); if (busy) return; busy = true;
+      var f = ev.target;
+      try { await api('/goals', { body: { title: f.title.value, due_date: f.due_date.value || null } }); await render(box); }
+      catch (e) { box.querySelector('#goal-msg').innerHTML = '<div class="msg error">' + x.fail + '</div>'; }
+      busy = false;
+    };
+    box.onclick = async function (ev) {
+      var b = ev.target.closest('button'); if (!b || busy) return;
+      var r = b.closest('.goal-row'); if (!r) return;
+      var id = r.getAttribute('data-id');
+      busy = true;
+      try {
+        if (b.getAttribute('data-gp') != null) await api('/goals/' + id, { method: 'PUT', body: { progress: Number(b.getAttribute('data-gp')) } });
+        else if (b.getAttribute('data-gd')) await api('/goals/' + id, { method: 'DELETE' });
+        await render(box);
+      } catch (e) { box.querySelector('#goal-msg').innerHTML = '<div class="msg error">' + x.fail + '</div>'; }
+      busy = false;
+    };
+  }
+  function go() {
+    var app = document.getElementById('app'); if (!app) return;
+    if (!/^#\/dash/.test(location.hash)) return;
+    if (!app.querySelector('.toolbar') || app.querySelector('#goals-box')) return;
+    var box = document.createElement('div'); box.id = 'goals-box';
+    app.appendChild(box);
+    var tb = app.querySelector('.toolbar');
+    if (!app.querySelector('#ws-kick')) { var k = document.createElement('div'); k.id = 'ws-kick'; k.className = 'muted'; k.style.cssText = 'letter-spacing:.18em;font-size:.75rem;margin-bottom:4px;color:var(--gold)'; k.textContent = X().kick; tb.parentNode.insertBefore(k, tb); }
+    render(box);
+  }
+  new MutationObserver(go).observe(document.getElementById('app'), { childList: true });
+  window.addEventListener('hashchange', function () { setTimeout(go, 150); });
+  go();
+})();
