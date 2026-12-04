@@ -29,6 +29,21 @@ export async function aiEnabled(db, env) {
   return c.providers.length > 0;
 }
 
+const PLAIN_RULE = {
+  ar: '\n\nقواعد التنسيق: نص عادي فقط. لا تستخدم جداول ولا علامات # ولا نجوم ** للتنسيق. استخدم فقرات قصيرة وسطورًا تبدأ بـ "- ". كن مختصرًا (أقل من 400 كلمة) إلا لو طُلب مستند طويل.',
+  en: '\n\nFormatting rules: plain text only. No tables, no # headings, no ** bold markers. Use short paragraphs and lines starting with "- ". Be concise (under 400 words) unless a long document is requested.',
+};
+
+function withPlain(messages) {
+  const out = messages.map((m) => ({ ...m }));
+  const i = out.findIndex((m) => m.role === 'system');
+  if (i >= 0) {
+    const ar = /[\u0600-\u06FF]/.test(out[i].content);
+    out[i].content += ar ? PLAIN_RULE.ar : PLAIN_RULE.en;
+  }
+  return out;
+}
+
 async function callProvider(p, messages, maxTokens) {
   const body = { model: p.model, messages, max_tokens: Math.max(maxTokens * 4, 4096), temperature: 0.7 };
   if (p.reasoning) body.reasoning_effort = p.reasoning;
@@ -52,7 +67,8 @@ async function callProvider(p, messages, maxTokens) {
   } finally { clearTimeout(timer); }
 }
 
-export async function chat(cfg, messages, { maxTokens = 2000 } = {}) {
+export async function chat(cfg, messages, { maxTokens = 2000, plain = true } = {}) {
+  if (plain) messages = withPlain(messages);
   const list = cfg && cfg.providers ? cfg.providers : [];
   if (!list.length) return null;
   const errors = [];
