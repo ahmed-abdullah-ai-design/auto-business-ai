@@ -308,8 +308,8 @@ function pageLanding() {
     <p>${s.hero_sub}</p>
     <a class="btn" href="#/register">${t('cta_start')}</a>
     <a class="btn ghost" href="#/pricing" style="margin-inline-start:10px">${t('cta_plans')}</a>
+    ${startHereHTML(true)}
   </section>
-  ${startHereHTML(true)}
   <h2 class="section-title">${t('how_title')}</h2>
   <div class="grid cols3">
     <div class="card"><span class="step-num">1</span><h3>${s.how1}</h3><p>${s.how1d}</p></div>
