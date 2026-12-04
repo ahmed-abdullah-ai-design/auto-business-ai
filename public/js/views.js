@@ -69,8 +69,8 @@ async function pageCheckout(code) {
   const en = state.lang === 'en';
   return `<div class="toolbar"><h2>${en ? 'Subscribe' : 'الاشتراك'}: ${esc(en ? p.name_en : p.name_ar)} - $${p.price_monthly}${en ? '/month' : ' شهريًا'}</h2></div>
   <div class="card"><h3>${en ? 'Step 1: send the payment' : 'الخطوة 1: حوّل المبلغ'}</h3>
-  <div style="margin:8px 0"><label style="display:block;margin:6px 0"><input type="radio" name="pay-method" value="Vodafone Cash" checked onchange="showPayIns()"> Vodafone Cash</label>
-  <label style="display:block;margin:6px 0"><input type="radio" name="pay-method" value="InstaPay" onchange="showPayIns()"> InstaPay</label></div>
+  <div style="margin:8px 0"><label style="display:block;margin:6px 0"><input type="radio" style="width:auto;display:inline-block;margin-inline-end:8px" name="pay-method" value="Vodafone Cash" checked onchange="showPayIns()"> Vodafone Cash</label>
+  <label style="display:block;margin:6px 0"><input type="radio" style="width:auto;display:inline-block;margin-inline-end:8px" name="pay-method" value="InstaPay" onchange="showPayIns()"> InstaPay</label></div>
   <pre id="pay-ins" style="white-space:pre-wrap;font-family:inherit;margin:8px 0;padding:10px;border:1px solid var(--border);border-radius:10px">${esc((ins.instructions ? ins.instructions + '\n' : '') + ins.vodafone)}</pre>
   <h3 style="margin-top:14px">${en ? 'Step 2: enter your transfer reference' : 'الخطوة 2: اكتب رقم العملية'}</h3>
   <input id="pay-ref" placeholder="${en ? 'Transfer reference / receipt number' : 'رقم العملية / الإيصال'}" maxlength="120" style="width:100%;margin:8px 0">
