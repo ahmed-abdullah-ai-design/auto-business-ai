@@ -10,6 +10,19 @@ import skillsLib from '../lib/skills.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// ---- password reset (owner-assisted, free: no email service needed) ----
+async function ensureResetTable(db) {
+  await db.run(`CREATE TABLE IF NOT EXISTS password_resets (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, email TEXT, token_hash TEXT, requested_at TEXT DEFAULT CURRENT_TIMESTAMP, expires_at TEXT, used_at TEXT)`);
+}
+async function sha256hex(str) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function randomToken() {
+  const a = new Uint8Array(32); crypto.getRandomValues(a);
+  return [...a].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 function json(data, status = 200, extraHeaders) {
   const headers = { 'Content-Type': 'application/json; charset=utf-8', ...(extraHeaders || {}) };
   return new Response(JSON.stringify(data), { status, headers });
@@ -138,6 +151,39 @@ export async function handleApi(request, env) {
     await auth.audit(db, u.id, 'login', 'user', u.id, '', ip);
     const token = await auth.createSession(db, u.id);
     return json({ ok: true, role: u.role }, 200, { 'Set-Cookie': auth.sessionCookie(token) });
+  }
+
+  if (path === '/api/auth/forgot' && method === 'POST') {
+    if (auth.rateLimited(`fg:${ip}`, 3600000, 5)) return json({ error: 'rate_limited' }, 429);
+    const { email } = await readBody();
+    await ensureResetTable(db);
+    const u = EMAIL_RE.test(String(email || '')) ? await db.get('SELECT id, email FROM users WHERE email=? AND status=?', String(email), 'active') : null;
+    if (u) {
+      const open = await db.get('SELECT id FROM password_resets WHERE user_id=? AND used_at IS NULL AND requested_at > datetime(\'now\', \'-1 day\') AND token_hash IS NULL', u.id);
+      if (!open) {
+        await db.run('INSERT INTO password_resets (user_id, email) VALUES (?,?)', u.id, u.email);
+        try {
+          const admins = await db.all(`SELECT id FROM users WHERE role='admin'`);
+          for (const ad of admins) await db.run('INSERT INTO notifications (user_id, kind, title, body) VALUES (?,?,?,?)', ad.id, 'billing', 'طلب استعادة كلمة سر', 'مستخدم طلب استعادة كلمة السر: ' + u.email + ' — افتح الإدارة ← المستخدمون وأنشئ له رابط.');
+        } catch (e) {}
+      }
+    }
+    return json({ ok: true });
+  }
+
+  if (path === '/api/auth/reset' && method === 'POST') {
+    if (auth.rateLimited(`rs:${ip}`, 60000, 10)) return json({ error: 'rate_limited' }, 429);
+    const { token, password } = await readBody();
+    if (typeof password !== 'string' || password.length < 8) return json({ error: 'password_too_short' }, 400);
+    if (!/^[a-f0-9]{64}$/.test(String(token || ''))) return json({ error: 'invalid_token' }, 400);
+    await ensureResetTable(db);
+    const row = await db.get(`SELECT * FROM password_resets WHERE token_hash=? AND used_at IS NULL AND expires_at > datetime('now')`, await sha256hex(String(token)));
+    if (!row) return json({ error: 'invalid_token' }, 400);
+    await db.run('UPDATE users SET password_hash=? WHERE id=?', auth.hashPassword(password), row.user_id);
+    await db.run(`UPDATE password_resets SET used_at=datetime('now') WHERE id=?`, row.id);
+    await db.run('DELETE FROM sessions WHERE user_id=?', row.user_id);
+    await auth.audit(db, row.user_id, 'password_reset', 'user', row.user_id, '', ip);
+    return json({ ok: true });
   }
 
   if (path === '/api/auth/logout' && method === 'POST') {
@@ -743,6 +789,20 @@ export async function handleApi(request, env) {
       await auth.audit(db, user.id, 'admin_activate_plan', 'user', String(target.id), plan.code, ip);
       return json({ ok: true });
     }
+    if (path === '/api/admin/reset-requests' && method === 'GET') {
+      await ensureResetTable(db);
+      return json({ items: await db.all(`SELECT id, user_id, email, requested_at, expires_at, CASE WHEN token_hash IS NULL THEN 'waiting' ELSE 'link_created' END state FROM password_resets WHERE used_at IS NULL AND requested_at > datetime('now','-7 days') ORDER BY id DESC LIMIT 20`) });
+    }
+    const rlMatch = path.match(/^\/api\/admin\/reset-requests\/(\d+)\/link$/);
+    if (rlMatch && method === 'POST') {
+      await ensureResetTable(db);
+      const row = await db.get('SELECT * FROM password_resets WHERE id=? AND used_at IS NULL', Number(rlMatch[1]));
+      if (!row) return json({ error: 'not_found' }, 404);
+      const token = randomToken();
+      await db.run(`UPDATE password_resets SET token_hash=?, expires_at=datetime('now','+1 hour') WHERE id=?`, await sha256hex(token), row.id);
+      await auth.audit(db, user.id, 'admin_reset_link', 'user', String(row.user_id), '', ip);
+      return json({ ok: true, email: row.email, path: '/#/reset/' + token, expires_in_minutes: 60 });
+    }
     if (path === '/api/admin/payments' && method === 'GET') {
       return json({ payments: await db.all('SELECT p.*, u.email, u.name user_name, pl.code plan_code, pl.name_en plan_name_en, pl.name_ar plan_name_ar FROM payments p JOIN users u ON u.id=p.user_id LEFT JOIN plans pl ON pl.id=p.plan_id ORDER BY p.created_at DESC LIMIT 500') });
     }
@@ -801,4 +861,4 @@ export async function handleApi(request, env) {
   }
 
   return json({ error: 'not_found' }, 404);
-  }
+    }
