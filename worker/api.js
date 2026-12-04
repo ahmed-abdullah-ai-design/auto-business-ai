@@ -41,19 +41,22 @@ async function runGenerator(entry, input, lang, db, env) {
   return result;
 }
 
+async function grantPlan(db, userId, planId) {
+  await db.run(`UPDATE subscriptions SET status='expired', ends_at=datetime('now') WHERE user_id=? AND status='active'`, userId);
+  await db.run(`INSERT INTO subscriptions (user_id, plan_id, status, period, ends_at) VALUES (?,?,?,?, datetime('now','+1 month'))`,
+    userId, planId, 'active', 'monthly');
+  const plan = await db.get('SELECT * FROM plans WHERE id=?', planId);
+  if (plan && plan.credits_monthly > 0) await auth.addCredits(db, userId, plan.credits_monthly, `plan_${plan.code}`);
+  await db.run('INSERT INTO notifications (user_id, kind, title, body) VALUES (?,?,?,?)',
+    userId, 'billing', 'Subscription activated', `Plan ${plan ? plan.code : ''} is now active.`);
+}
+
 async function activatePayment(db, paymentId, newStatus, reviewerId) {
   const pay = await db.get('SELECT * FROM payments WHERE id=?', paymentId);
   if (!pay) return false;
+  if (pay.status === 'paid' && newStatus === 'paid') return true;
   await db.run(`UPDATE payments SET status=?, reviewed_by=?, reviewed_at=datetime('now') WHERE id=?`, newStatus, reviewerId, paymentId);
-  if (newStatus === 'paid') {
-    await db.run(`UPDATE subscriptions SET status='expired', ends_at=datetime('now') WHERE user_id=? AND status='active'`, pay.user_id);
-    await db.run(`INSERT INTO subscriptions (user_id, plan_id, status, period, ends_at) VALUES (?,?,?,?, datetime('now','+1 month'))`,
-      pay.user_id, pay.plan_id, 'active', 'monthly');
-    const plan = await db.get('SELECT * FROM plans WHERE id=?', pay.plan_id);
-    if (plan && plan.credits_monthly > 0) await auth.addCredits(db, pay.user_id, plan.credits_monthly, `plan_${plan.code}`);
-    await db.run('INSERT INTO notifications (user_id, kind, title, body) VALUES (?,?,?,?)',
-      pay.user_id, 'billing', 'Subscription activated', `Plan ${plan ? plan.code : ''} is now active.`);
-  }
+  if (newStatus === 'paid') await grantPlan(db, pay.user_id, pay.plan_id);
   return true;
 }
 
@@ -730,8 +733,18 @@ export async function handleApi(request, env) {
       await auth.audit(db, user.id, 'admin_update_user', 'user', adminUserMatch[1], JSON.stringify({ role, status }), ip);
       return json({ ok: true });
     }
+    const actUserMatch = path.match(/^\/api\/admin\/users\/(\d+)\/activate$/);
+    if (actUserMatch && method === 'POST') {
+      const { plan_code } = await readBody();
+      const plan = await db.get('SELECT id, code FROM plans WHERE code=? AND active=1', String(plan_code || ''));
+      const target = await db.get('SELECT id, email FROM users WHERE id=?', Number(actUserMatch[1]));
+      if (!plan || !target) return json({ error: 'not_found' }, 404);
+      await grantPlan(db, target.id, plan.id);
+      await auth.audit(db, user.id, 'admin_activate_plan', 'user', String(target.id), plan.code, ip);
+      return json({ ok: true });
+    }
     if (path === '/api/admin/payments' && method === 'GET') {
-      return json({ payments: await db.all('SELECT p.*, u.email, pl.code plan_code FROM payments p JOIN users u ON u.id=p.user_id LEFT JOIN plans pl ON pl.id=p.plan_id ORDER BY p.created_at DESC LIMIT 500') });
+      return json({ payments: await db.all('SELECT p.*, u.email, u.name user_name, pl.code plan_code, pl.name_en plan_name_en, pl.name_ar plan_name_ar FROM payments p JOIN users u ON u.id=p.user_id LEFT JOIN plans pl ON pl.id=p.plan_id ORDER BY p.created_at DESC LIMIT 500') });
     }
     const payReviewMatch = path.match(/^\/api\/admin\/payments\/(\d+)\/review$/);
     if (payReviewMatch && method === 'POST') {
@@ -788,4 +801,4 @@ export async function handleApi(request, env) {
   }
 
   return json({ error: 'not_found' }, 404);
-}
+  }
