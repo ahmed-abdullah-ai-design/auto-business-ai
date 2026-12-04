@@ -197,7 +197,7 @@
   const credits = () => (typeof state !== 'undefined' && state.user && typeof state.user.credits === 'number') ? state.user.credits : null;
   const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const css = document.createElement('style');
-  css.textContent = '#cred-chip{display:inline-block;background:rgba(212,175,55,.15);border:1px solid var(--gold,#d4af37);color:var(--gold,#d4af37)!important;border-radius:999px;padding:2px 10px;font-weight:700;font-size:.85rem;white-space:nowrap}.cost-line{margin:12px 0 0;padding:8px 12px;border:1px dashed var(--border,#334);border-radius:8px;font-size:.88rem}.cost-line b{color:var(--gold,#d4af37)}.cost-line.zero{border-color:var(--bad,#e55);color:var(--bad,#e55)}.cost-line a{color:var(--gold,#d4af37)}.p1-det{margin:14px 0}.p1-det>summary{cursor:pointer;font-weight:700;padding:10px 14px;background:var(--card,#16213a);border:1px solid var(--border,#334);border-radius:10px;list-style:revert}.p1-det[open]>summary{margin-bottom:10px}.board-roles{font-size:.9rem;line-height:1.8;margin:10px 0}.p1-page{max-width:460px;margin:40px auto}.p1-ok{color:var(--ok,#4c9)}.p1-bad{color:var(--bad,#e55)}.p1-link{width:100%;direction:ltr;font-size:.8rem}';
+  css.textContent = '#cred-chip{display:inline-block;background:rgba(212,175,55,.15);border:1px solid var(--gold,#d4af37);color:var(--gold,#d4af37)!important;border-radius:999px;padding:2px 10px;font-weight:700;font-size:.85rem;white-space:nowrap}.cost-line{margin:12px 0 0;padding:8px 12px;border:1px dashed var(--border,#334);border-radius:8px;font-size:.88rem}.cost-line b{color:var(--gold,#d4af37)}.cost-line.zero{border-color:var(--bad,#e55);color:var(--bad,#e55)}.cost-line a{color:var(--gold,#d4af37)}.p1-det{margin:14px 0}.p1-det>summary{cursor:pointer;font-weight:700;padding:10px 14px;background:var(--card,#16213a);border:1px solid var(--border,#334);border-radius:10px;list-style:revert}.p1-det[open]>summary{margin-bottom:10px}.board-roles{font-size:.9rem;line-height:1.8;margin:10px 0}.p1-page{max-width:460px;margin:40px auto}.p1-ok{color:var(--ok,#4c9)}.p1-bad{color:var(--bad,#e55)}.p1-link{width:100%;direction:ltr;font-size:.8rem}@media(max-width:760px){body.p1-dash .start-here .start-card{padding:12px}body.p1-dash .start-here .start-card p,body.p1-dash .start-here .start-ico{display:none}body.p1-dash .start-here .start-card h3{margin:0 0 8px;font-size:1rem}body.p1-dash .start-here h2{font-size:1.1rem}body.p1-dash .start-here .grid{gap:10px}}';
   document.head.appendChild(css);
 
   // ---- exports ----
@@ -295,6 +295,8 @@
   function patch() {
     const app = document.getElementById('app'), nav = document.getElementById('nav'); if (!app) return;
     const x = X(), [r, arg] = route(), c = credits();
+    document.body.classList.toggle('p1-dash', r === 'dash');
+    if (nav) { const bell = nav.querySelector('a[data-r="notifications"]'); if (bell && !bell.querySelector('.p1-bl')) bell.insertAdjacentHTML('beforeend', ' <span class="p1-bl">' + (L() === 'ar' ? 'الإشعارات' : 'Notifications') + '</span>'); }
     // credits chip
     if (nav) {
       const has = nav.querySelector('#cred-chip');
