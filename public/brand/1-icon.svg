@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="EDARA">
+<defs><linearGradient id="n" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14346B"/><stop offset="1" stop-color="#071632"/></linearGradient>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F6D98A"/><stop offset="1" stop-color="#C8962B"/></linearGradient></defs>
+<rect width="100" height="100" rx="22" fill="url(#n)"/>
+<g fill="url(#g)"><rect x="25" y="26" width="12" height="50" rx="2.5"/><rect x="25" y="64" width="46" height="12" rx="2.5"/><rect x="25" y="45" width="32" height="10" rx="2.5"/><rect x="25" y="26" width="26" height="12" rx="2.5"/>
+<path d="M58 24H80V46L72.5 38.5L63 48L56 41L65.5 31.5Z"/></g>
+</svg>
