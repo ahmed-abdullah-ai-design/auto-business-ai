@@ -117,3 +117,31 @@ table.data th { color: var(--muted); font-weight: 600; }
 @keyframes abpulse { 0% { box-shadow: 0 0 0 0 rgba(233,177,63,.7); } 70% { box-shadow: 0 0 0 14px rgba(233,177,63,0); } 100% { box-shadow: 0 0 0 0 rgba(233,177,63,0); } }
 .tour-bubble { background: var(--gold); color: #111; font-weight: bold; border-radius: 12px; padding: 6px 12px; margin-bottom: 8px; display: inline-block; animation: abbounce 1s infinite alternate; }
 @keyframes abbounce { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+
+/* Phase 1 UX */
+#nav { position: relative; }
+.more-btn { background: transparent; border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: .92rem; }
+.nav-more { display: none; position: absolute; top: 100%; inset-inline-end: 0; background: var(--panel, #161b22); border: 1px solid var(--border); border-radius: 12px; padding: 8px; flex-direction: column; min-width: 210px; z-index: 60; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+body.more-open .nav-more { display: flex; }
+body.has-menu.menu-open .nav-more { display: contents; }
+body.has-menu.menu-open .more-btn { display: none; }
+#bottom-bar { display: none; }
+.resume-card { display: block; margin-bottom: 14px; padding: 14px; border-radius: 14px; background: var(--gold); color: #111; font-weight: bold; text-align: center; text-decoration: none; }
+.wiz { max-width: 640px; margin: 0 auto; }
+.wiz-top { display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: bold; }
+.wiz-bar { height: 10px; background: var(--panel2, #222); border-radius: 99px; overflow: hidden; margin-bottom: 16px; }
+.wiz-bar div { height: 100%; background: var(--gold); border-radius: 99px; transition: width .3s; }
+.wiz-card h2 { font-size: 1.5rem; margin-bottom: 6px; }
+.wiz-in { width: 100%; font-size: 1.1rem; padding: 14px; margin-top: 12px; box-sizing: border-box; }
+.wiz-choices { display: grid; gap: 10px; margin-top: 14px; }
+.wiz-opt { font-size: 1.1rem; padding: 16px; width: 100%; }
+.wiz-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 18px; }
+.wiz-next { flex: 1; font-size: 1.1rem; padding: 14px; max-width: 70%; }
+@media (max-width: 760px) {
+  body.has-menu { padding-bottom: 72px; }
+  body.has-menu #bottom-bar { display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 9990; background: var(--panel, #161b22); border-top: 1px solid var(--border); padding: 6px 4px; justify-content: space-around; }
+  #bottom-bar a { flex: 1; text-align: center; color: var(--text); text-decoration: none; font-size: .78rem; padding: 6px 2px; }
+  #bottom-bar a span { display: block; font-size: 1.4rem; }
+  body.has-menu #pa-btn { bottom: 84px !important; }
+  input, select, textarea, .btn { min-height: 44px; }
+}
