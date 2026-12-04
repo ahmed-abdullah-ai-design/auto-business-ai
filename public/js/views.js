@@ -59,6 +59,50 @@ async function pageNotifications() {
     <div class="muted" style="font-size:.72rem">${esc(n.created_at)}</div></div>`).join('') || `<p class="muted">${t('no_items')}</p>`}</div>`;
 }
 
+
+async function pageCheckout(code) {
+  if (!state.user) { location.hash = '#/login'; return ''; }
+  const p = state.plans.find(x => x.code === code);
+  if (!p || !p.price_monthly) return '<div class="card"><p>404</p></div>';
+  const ins = await api('/billing/instructions').catch(() => ({ instructions: '', vodafone: '', instapay: '' }));
+  window._payIns = ins;
+  const en = state.lang === 'en';
+  return `<div class="toolbar"><h2>${en ? 'Subscribe' : 'الاشتراك'}: ${esc(en ? p.name_en : p.name_ar)} - $${p.price_monthly}${en ? '/month' : ' شهريًا'}</h2></div>
+  <div class="card"><h3>${en ? 'Step 1: send the payment' : 'الخطوة 1: حوّل المبلغ'}</h3>
+  <div style="margin:8px 0"><label style="display:block;margin:6px 0"><input type="radio" name="pay-method" value="Vodafone Cash" checked onchange="showPayIns()"> Vodafone Cash</label>
+  <label style="display:block;margin:6px 0"><input type="radio" name="pay-method" value="InstaPay" onchange="showPayIns()"> InstaPay</label></div>
+  <pre id="pay-ins" style="white-space:pre-wrap;font-family:inherit;margin:8px 0;padding:10px;border:1px solid var(--border);border-radius:10px">${esc((ins.instructions ? ins.instructions + '\n' : '') + ins.vodafone)}</pre>
+  <h3 style="margin-top:14px">${en ? 'Step 2: enter your transfer reference' : 'الخطوة 2: اكتب رقم العملية'}</h3>
+  <input id="pay-ref" placeholder="${en ? 'Transfer reference / receipt number' : 'رقم العملية / الإيصال'}" maxlength="120" style="width:100%;margin:8px 0">
+  <div class="muted" style="font-size:.85rem">${en ? 'Your plan is activated after the owner confirms the transfer.' : 'تفعل الخطة بعد تأكيد التحويل من صاحب الموقع.'}</div>
+  <button class="btn" style="margin-top:12px" onclick="submitCheckout('${esc(p.code)}')">${en ? 'I have paid' : 'تم الدفع'}</button>
+  <div id="pay-msg" class="msg error" style="display:none;margin-top:10px"></div></div>`;
+}
+function showPayIns() {
+  const m = document.querySelector('input[name=pay-method]:checked').value, i = window._payIns || {};
+  document.getElementById('pay-ins').textContent = (i.instructions ? i.instructions + '\n' : '') + (m === 'InstaPay' ? i.instapay : i.vodafone);
+}
+async function submitCheckout(code) {
+  const method = (document.querySelector('input[name=pay-method]:checked') || {}).value || 'Vodafone Cash';
+  const ref = (document.getElementById('pay-ref').value || '').trim();
+  const msg = document.getElementById('pay-msg');
+  if (ref.length < 3) { msg.style.display = 'block'; msg.textContent = state.lang === 'en' ? 'Please enter the transfer reference.' : 'اكتب رقم العملية.'; return; }
+  try { await api('/billing/subscribe', { body: { plan_code: code, period: 'monthly', method: 'manual', reference: method + ' | ' + ref } }); location.hash = '#/payments'; }
+  catch (e) { msg.style.display = 'block'; msg.textContent = (e.data && e.data.error) || e.message; }
+}
+async function pageMyPayments() {
+  if (!state.user) return `<div class="card"><p>${t('login_first')}</p></div>`;
+  const { payments } = await api('/billing/payments').catch(() => ({ payments: [] }));
+  const en = state.lang === 'en';
+  const label = s => ({ pending: en ? '⏳ Waiting for confirmation' : '⏳ في انتظار التأكيد', paid: en ? '✅ Confirmed, plan active' : '✅ تم التأكيد والخطة مفعلة', failed: en ? '❌ Rejected' : '❌ مرفوض', refunded: en ? 'Refunded' : 'مسترد' }[s] || s);
+  return `<div class="toolbar"><h2>${en ? 'My payments' : 'مدفوعاتي'}</h2><a class="btn sm" href="#/pricing">${t('pricing')}</a></div>
+  <div class="card">${payments.map(p => `<div style="padding:10px 0;border-bottom:1px solid var(--border)">
+    <div><b>${esc(en ? (p.plan_name_en || '') : (p.plan_name_ar || ''))}</b> - $${esc(p.amount)}</div>
+    <div>${label(p.status)}</div>
+    <div class="muted" style="font-size:.8rem">${en ? 'Reference' : 'رقم العملية'}: ${esc(p.reference || '-')} · ${esc(p.created_at)}</div></div>`).join('') || `<p class="muted">${en ? 'No payments yet.' : 'لا توجد مدفوعات.'}</p>`}</div>`;
+}
+
+
 async function pageTicket(id) {
   const data = await api(`/support/tickets/${id}/messages`);
   const tk = data.ticket;
@@ -717,10 +761,12 @@ const routes = {
   'mode': (code) => { const m = state.catalog.modes.find(x => x.code === code); return m ? genForm(m, 'mode') : '404'; },
   'tool': (code) => { const x = state.catalog.tools.find(x => x.code === code); return x ? genForm(x, 'tool') : '404'; },
   'projects': () => pageProjects(),
-  'pricing': () => `<h2>${t('pricing_title')}</h2><div class="grid cols3" style="margin-top:18px">${plansHTML()}</div>`,
+  'pricing': () => `<h2>${t('pricing_title')}</h2><p class="muted" style="margin-top:6px">${state.lang === 'en' ? 'Pay by Vodafone Cash or InstaPay. Your plan is activated after the transfer is confirmed.' : 'الدفع عبر فودافون كاش أو إنستا باي. تفعل الخطة بعد تأكيد التحويل.'}</p><div class="grid cols3" style="margin-top:18px">${plansHTML()}</div>`,
   'support': () => pageSupport(),
   'ticket': (id) => pageTicket(id),
   'notifications': () => pageNotifications(),
+  'checkout': (code) => pageCheckout(code),
+  'payments': () => pageMyPayments(),
   'profile': () => pageProfile(),
   'advisor': () => pageAdvisor(),
   'finance': () => pageFinance(),
