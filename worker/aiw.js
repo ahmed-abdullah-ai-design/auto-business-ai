@@ -19,7 +19,7 @@ export async function chat(cfg, messages, { maxTokens = 2000 } = {}) {
   const res = await fetch(`${cfg.baseUrl.replace(/\/$/, '')}/chat/completions`, {
     method: 'POST',
     headers: { 'Authorization': `Bearer ${cfg.key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: cfg.model, messages, max_tokens: maxTokens, temperature: 0.7 }),
+    body: JSON.stringify({ model: cfg.model, messages, max_tokens: Math.max(maxTokens * 4, 4096), temperature: 0.7 }),
   });
   if (!res.ok) {
     const text = await res.text().catch(() => '');
