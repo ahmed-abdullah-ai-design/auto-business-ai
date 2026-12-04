@@ -67,8 +67,36 @@
       ctl.insertAdjacentElement('afterend', h);
     });
   }
+
+  // ---- Fixes: finance currency picker + clearer empty projects page ----
+  const X = {
+    ar: { cur: 'عملة حسابك:', curHint: 'اختار عملة بلدك عشان الأرقام تظهر بيها.', noProj: 'لسه مفيش مشاريع محفوظة هنا. نتايج التوليد بتتحفظ في حسابك، وتقدر تبدأ مشروع جديد من الزر فوق.' },
+    en: { cur: 'Your currency:', curHint: 'Pick your country currency so amounts show in it.', noProj: 'No saved projects here yet. Generated results are saved to your account; start a new project with the button above.' }
+  };
+  function fixes() {
+    const app = document.getElementById('app'); if (!app) return;
+    const r = location.hash.replace('#/', '').split('/')[0];
+    const x = X[L()];
+    if (r === 'finance' && !app.querySelector('#cur-pick') && typeof state !== 'undefined' && state.user) {
+      const tb = app.querySelector('h2'); if (!tb) return;
+      const cur = state.user.currency || 'USD';
+      const list = ['EGP', 'SAR', 'AED', 'KWD', 'USD', 'EUR'];
+      if (!list.includes(cur)) list.push(cur);
+      const d = document.createElement('div'); d.id = 'cur-pick'; d.style.cssText = 'margin:8px 0 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+      d.innerHTML = '<span class="muted">' + x.cur + '</span><select style="width:auto;min-width:110px">' + list.map(c => '<option' + (c === cur ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><span class="muted" style="font-size:.8rem">' + x.curHint + '</span>';
+      d.querySelector('select').onchange = async e => {
+        try { await api('/auth/me', { method: 'PUT', body: { currency: e.target.value } }); if (typeof refreshMe === 'function') await refreshMe(); if (typeof render === 'function') render(); } catch (err) {}
+      };
+      tb.insertAdjacentElement('afterend', d);
+    }
+    if (r === 'projects') {
+      const p = [...app.querySelectorAll('.card p.muted')].find(e => e.textContent.trim() === '—');
+      if (p) p.textContent = x.noProj;
+    }
+  }
   function apply() {
     hints();
+    fixes();
     const app = document.getElementById('app'); if (!app) return;
     const r = location.hash.replace('#/', '').split('/')[0];
     const nav = document.getElementById('nav');
