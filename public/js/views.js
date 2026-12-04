@@ -11,7 +11,7 @@ async function pageDashboard() {
   const ftl = fin.totals || { revenue: 0, expenses: 0, net: 0 };
   return `
   ${startHereHTML(false)}
-  <div class="toolbar"><h2>${t('welcome')}, ${esc(u.name || u.email)} 👋</h2><a class="btn" href="#/modes">${t('new_business')}</a></div>
+  <div class="toolbar"><h2>${t('welcome')}, ${esc(u.name || u.email)} 👋</h2><a class="btn" href="#/wizard">${t('new_business')}</a></div>
   <div class="grid cols3">
     <div class="card dash-stat"><div class="num">${esc(planLabel(u.plan.code))}</div><div class="muted">${t('plan')}</div></div>
     <div class="card dash-stat"><div class="num">${u.credits}</div><div class="muted">${t('credits')}</div></div>
@@ -855,6 +855,72 @@ async function render() {
   if (wcf) wcf.addEventListener('submit', submitWsCreate);
   document.getElementById('engine-note').textContent = t('disclaimer');
 }
+
+// ---------- Phase 1: guided new-project wizard + autosave ----------
+const WIZ_Q = [
+  { k: 'idea', type: 'textarea', req: 1, ar: 'إيه فكرة مشروعك؟', en: 'What is your business idea?', har: 'اكتبها في سطر أو اتنين. مفيش إجابة غلط.', hen: 'One or two lines is enough. There is no wrong answer.' },
+  { k: 'market', type: 'text', ar: 'هتشتغل في أنهي بلد أو مدينة؟', en: 'Which country or city will you work in?', har: 'مثال: الزقازيق، مصر', hen: 'Example: Zagazig, Egypt' },
+  { k: 'budget', type: 'number', ar: 'كام رأس المال اللي معاك؟', en: 'How much starting capital do you have?', har: 'اكتب رقم بس. لو معاكش حاجة اكتب 0.', hen: 'Numbers only. Write 0 if you have none.' },
+  { k: 'currency', type: 'choice', opts: ['EGP', 'SAR', 'AED', 'USD'], ar: 'بأنهي عملة؟', en: 'In which currency?' },
+  { k: 'skills', type: 'text', ar: 'إيه خبرتك أو مهاراتك؟', en: 'What are your skills or experience?', har: 'مثال: تصميم، بيع، طبخ، برمجة. ولو مفيش اكتب مبتدئ.', hen: 'Example: design, sales, cooking. Write "beginner" if none.' },
+  { k: 'time', type: 'choice', opts: ['1-2', '3-5', '6+'], ar: 'كام ساعة في اليوم تقدر تشتغل؟', en: 'How many hours a day can you work?' },
+  { k: 'team', type: 'choice', opts: ['لوحدي', 'مع فريق'], optsen: ['Alone', 'With a team'], ar: 'هتشتغل لوحدك ولا مع فريق؟', en: 'Alone or with a team?' },
+  { k: 'goal', type: 'choice', opts: ['دخل إضافي', 'شغل بدوام كامل', 'مشروع كبير يكبر'], optsen: ['Extra income', 'Full-time work', 'A big growing business'], ar: 'إيه هدفك من المشروع؟', en: 'What is your goal?' },
+  { k: 'audience', type: 'text', ar: 'مين هو عميلك؟', en: 'Who is your customer?', har: 'مثال: طلاب، ستات، أصحاب محلات.', hen: 'Example: students, women, shop owners.' },
+];
+function wizGet() { try { return JSON.parse(localStorage.getItem('ab_wiz')) || { step: 0, a: {} }; } catch (e) { return { step: 0, a: {} }; } }
+function wizSave(w) { localStorage.setItem('ab_wiz', JSON.stringify(w)); }
+function wizInProgress() { const w = wizGet(); return !w.done && (w.step > 0 || (w.a && w.a.idea)); }
+function pageWizard() {
+  const ar = state.lang === 'ar', w = wizGet();
+  if (w.done) { w.step = 0; w.done = false; w.a = {}; wizSave(w); }
+  const i = Math.min(w.step || 0, WIZ_Q.length - 1), q = WIZ_Q[i], val = (w.a && w.a[q.k]) || '';
+  const pct = Math.round((i / WIZ_Q.length) * 100);
+  let field;
+  if (q.type === 'choice') field = `<div class="wiz-choices">${q.opts.map((o, j) => `<button type="button" class="btn ${o === val ? '' : 'ghost'} wiz-opt" data-v="${esc(o)}" onclick="wizPick(this)">${esc(ar ? o : ((q.optsen || q.opts)[j]))}</button>`).join('')}</div>`;
+  else if (q.type === 'textarea') field = `<textarea id="wiz-in" rows="4" class="wiz-in" oninput="wizType(this.value)">${esc(val)}</textarea>`;
+  else field = `<input id="wiz-in" class="wiz-in" type="${q.type === 'number' ? 'number' : 'text'}" value="${esc(val)}" oninput="wizType(this.value)" onkeydown="if(event.key==='Enter'){wizNext()}">`;
+  return `<div class="wiz"><div class="wiz-top"><span>${ar ? 'السؤال' : 'Question'} ${i + 1} ${ar ? 'من' : 'of'} ${WIZ_Q.length}</span><span class="muted">${ar ? 'بيتحفظ تلقائيًا ✓' : 'Saved automatically ✓'}</span></div>
+  <div class="wiz-bar"><div style="width:${pct}%"></div></div>
+  <div class="card wiz-card"><h2>${esc(ar ? q.ar : q.en)}</h2><p class="muted">${esc(ar ? (q.har || '') : (q.hen || ''))}</p>${field}
+  <div id="wiz-msg" class="msg error" style="display:none;margin-top:10px"></div>
+  <div class="wiz-nav">${i > 0 ? `<button class="btn ghost" type="button" onclick="wizBack()">${ar ? 'رجوع' : 'Back'}</button>` : '<span></span>'}
+  <button class="btn wiz-next" type="button" onclick="wizNext()">${i === WIZ_Q.length - 1 ? (ar ? 'تمام، جهّز الخطة ✓' : 'Done, prepare my plan ✓') : (ar ? 'التالي' : 'Next')}</button></div></div></div>`;
+}
+function wizType(v) { const w = wizGet(); w.a = w.a || {}; w.a[WIZ_Q[Math.min(w.step || 0, WIZ_Q.length - 1)].k] = v; wizSave(w); }
+function wizPick(btn) { wizType(btn.dataset.v); wizNext(); }
+function wizBack() { const w = wizGet(); w.step = Math.max(0, (w.step || 0) - 1); wizSave(w); render(); }
+function wizNext() {
+  const w = wizGet(), i = Math.min(w.step || 0, WIZ_Q.length - 1), q = WIZ_Q[i];
+  const v = ((w.a || {})[q.k] || '').toString().trim();
+  if (q.req && !v) { const m = document.getElementById('wiz-msg'); m.style.display = 'block'; m.textContent = state.lang === 'ar' ? 'اكتب إجابتك الأول.' : 'Please write your answer first.'; return; }
+  if (i < WIZ_Q.length - 1) { w.step = i + 1; wizSave(w); render(); return; }
+  const a = w.a || {};
+  const extra = [a.skills && ('مهاراتي: ' + a.skills), a.time && ('وقتي: ' + a.time + ' ساعة يوميًا'), a.team && ('الشغل: ' + a.team), a.goal && ('هدفي: ' + a.goal)].filter(Boolean).join(' | ');
+  const draft = { idea: (a.idea || '') + (extra ? '\n\n' + extra : ''), audience: a.audience || '', market: a.market || '', budget: a.budget || '', currency: a.currency || '', channel: '' };
+  localStorage.setItem('ab_draft_#/mode/launch', JSON.stringify(draft));
+  w.done = true; wizSave(w);
+  location.hash = '#/mode/launch';
+}
+document.addEventListener('input', (e) => {
+  const f = e.target && e.target.form;
+  if (!f || f.id !== 'gen-form' || !e.target.name) return;
+  const k = 'ab_draft_' + location.hash.split('?')[0]; let d = {};
+  try { d = JSON.parse(localStorage.getItem(k)) || {}; } catch (er) {}
+  d[e.target.name] = e.target.value; localStorage.setItem(k, JSON.stringify(d));
+});
+function restoreDraft() {
+  const f = document.getElementById('gen-form');
+  if (!f || f.dataset.restored) return;
+  f.dataset.restored = '1';
+  let d = null; try { d = JSON.parse(localStorage.getItem('ab_draft_' + location.hash.split('?')[0])); } catch (e) {}
+  if (!d) return;
+  let n = 0;
+  for (const [k, v] of Object.entries(d)) { const el = f.elements[k]; if (el && v && !el.value) { el.value = v; n++; } }
+  if (n) f.insertAdjacentHTML('afterbegin', `<div class="msg ok" style="margin-bottom:10px">${state.lang === 'ar' ? 'رجّعنا لك اللي كتبته قبل كده ✓ (بيتحفظ تلقائيًا)' : 'We restored what you wrote earlier ✓ (autosaved)'}</div>`);
+}
+new MutationObserver(restoreDraft).observe(document.getElementById('app'), { childList: true });
+routes['wizard'] = () => pageWizard();
 
 window.addEventListener('hashchange', render);
 document.getElementById('lang-toggle').addEventListener('click', () => setLang(state.lang === 'ar' ? 'en' : 'ar'));
