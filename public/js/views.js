@@ -73,7 +73,7 @@ async function pageCheckout(code) {
   <label style="display:block;margin:6px 0"><input type="radio" style="width:auto;display:inline-block;margin-inline-end:8px" name="pay-method" value="InstaPay" onchange="showPayIns()"> InstaPay</label></div>
   <pre id="pay-ins" style="white-space:pre-wrap;font-family:inherit;margin:8px 0;padding:10px;border:1px solid var(--border);border-radius:10px">${esc((ins.instructions ? ins.instructions + '\n' : '') + ins.vodafone)}</pre>
   <h3 style="margin-top:14px">${en ? 'Step 2: tell us who paid' : 'الخطوة 2: اكتب اسمك أو رقم موبايلك'}</h3>
-  <input id="pay-ref" placeholder="$اسمك أو رقم موبايلك اللي حولت منه / Your name or the phone you paid from" maxlength="120" style="width:100%;margin:8px 0">
+  <input id="pay-ref" placeholder="اسمك أو رقم موبايلك اللي حولت منه / Your name or the phone you paid from" maxlength="120" style="width:100%;margin:8px 0">
   <div class="muted" style="font-size:.85rem">${en ? 'Your plan is activated after the owner confirms the transfer.' : 'تفعل الخطة بعد تأكيد التحويل من صاحب الموقع.'}</div>
   <button class="btn" style="margin-top:12px" onclick="submitCheckout('${esc(p.code)}')">${en ? 'I have paid' : 'تم الدفع'}</button>
   <div id="pay-msg" class="msg error" style="display:none;margin-top:10px"></div></div>`;
