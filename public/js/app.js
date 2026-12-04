@@ -138,6 +138,7 @@ function renderNav() {
     items.push(`<a href="#/workspaces" data-r="workspaces"><i class="ni">🏢</i><span>${t('workspaces')}</span></a>`);
     items.push(`<a href="#/projects" data-r="projects"><i class="ni">📁</i><span>${t('my_projects')}</span></a>`);
     items.push(`<a href="#/pricing" data-r="pricing"><i class="ni">💎</i><span>${t('pricing')}</span></a>`);
+    items.push(`<a href="#/payments" data-r="payments"><i class="ni">🧾</i><span>${state.lang === 'en' ? 'My payments' : 'مدفوعاتي'}</span></a>`);
     items.push(`<a href="#/support" data-r="support"><i class="ni">🛟</i><span>${t('support')}</span></a>`);
     items.push(`<a href="#/notifications" data-r="notifications">🔔${state.unread ? ` <span class="badge gold">${state.unread}</span>` : ''}</a>`);
     items.push(`<a href="#/profile" data-r="profile"><i class="ni">👤</i><span>${t('profile')}</span></a>`);
@@ -345,12 +346,9 @@ function plansHTML() {
   }).join('');
 }
 
-async function subscribe(code) {
+function subscribe(code) {
   if (!state.user) { location.hash = '#/login'; return; }
-  try {
-    const r = await api('/billing/subscribe', { body: { plan_code: code, period: 'monthly', method: 'manual' } });
-    alert(t('pending') + ' — ' + r.instructions);
-  } catch (e) { alert(e.data && e.data.error || e.message); }
+  location.hash = '#/checkout/' + code;
 }
 
 function pageAuth(mode) {
