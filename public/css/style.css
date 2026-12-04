@@ -94,3 +94,13 @@ table.data th { color: var(--muted); font-weight: 600; }
   #nav::-webkit-scrollbar { display: none; }
   #nav a { white-space: nowrap; flex: 0 0 auto; padding: 6px 9px; font-size: .85rem; }
 }
+
+#menu-btn { display: none; }
+#nav .ni { font-style: normal; margin-inline-end: 6px; }
+@media (max-width: 760px) {
+  #menu-btn { order: 3; flex: 0 0 100%; display: block; background: var(--gold, #e8b44a); color: #0b1220; border: 0; border-radius: 12px; padding: 12px; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+  body.has-menu #nav { display: none; }
+  body.has-menu.menu-open #nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; overflow: visible; flex: 0 0 100%; order: 4; padding: 8px 0; }
+  body.has-menu.menu-open #nav a { display: flex; align-items: center; padding: 12px; font-size: 1rem; background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; color: var(--text); white-space: normal; }
+  body.has-menu.menu-open #nav a.active { border-color: var(--gold, #e8b44a); }
+}
