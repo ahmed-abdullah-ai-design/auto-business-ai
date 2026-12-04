@@ -23,6 +23,24 @@ function randomToken() {
   return [...a].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+// ---- persistent (D1) rate limiter: works across Worker instances ----
+let rlReady = false;
+async function rateLimitedDb(db, key, windowMs, max) {
+  try {
+    if (!rlReady) { await db.run('CREATE TABLE IF NOT EXISTS rate_limits (k TEXT PRIMARY KEY, win INTEGER, c INTEGER)'); rlReady = true; }
+    const win = Math.floor(Date.now() / windowMs);
+    await db.run('INSERT INTO rate_limits (k, win, c) VALUES (?,?,1) ON CONFLICT(k) DO UPDATE SET c = CASE WHEN win = excluded.win THEN c + 1 ELSE 1 END, win = excluded.win', key, win);
+    const r = await db.get('SELECT c FROM rate_limits WHERE k=?', key);
+    if (Math.random() < 0.02) { try { await db.run('DELETE FROM rate_limits WHERE win < ?', win - 2); } catch (e) {} }
+    return !!r && r.c > max;
+  } catch (e) { return false; }
+}
+// atomic: take 1 credit only if the balance is >= 1 (single SQL statement)
+async function spendCredit(db, userId, reason) {
+  const r = await db.run('INSERT INTO credits (user_id, delta, reason) SELECT ?, -1, ? WHERE (SELECT COALESCE(SUM(delta),0) FROM credits WHERE user_id=?) >= 1', userId, reason, userId);
+  return r.changes > 0;
+}
+
 function json(data, status = 200, extraHeaders) {
   const headers = { 'Content-Type': 'application/json; charset=utf-8', ...(extraHeaders || {}) };
   return new Response(JSON.stringify(data), { status, headers });
@@ -54,10 +72,11 @@ async function runGenerator(entry, input, lang, db, env) {
   return result;
 }
 
-async function grantPlan(db, userId, planId) {
+async function grantPlan(db, userId, planId, period) {
+  const annual = period === 'annual';
   await db.run(`UPDATE subscriptions SET status='expired', ends_at=datetime('now') WHERE user_id=? AND status='active'`, userId);
-  await db.run(`INSERT INTO subscriptions (user_id, plan_id, status, period, ends_at) VALUES (?,?,?,?, datetime('now','+1 month'))`,
-    userId, planId, 'active', 'monthly');
+  await db.run(`INSERT INTO subscriptions (user_id, plan_id, status, period, ends_at) VALUES (?,?,?,?, datetime('now','${annual ? '+365 days' : '+30 days'}'))`,
+    userId, planId, 'active', annual ? 'annual' : 'monthly');
   const plan = await db.get('SELECT * FROM plans WHERE id=?', planId);
   if (plan && plan.credits_monthly > 0) await auth.addCredits(db, userId, plan.credits_monthly, `plan_${plan.code}`);
   await db.run('INSERT INTO notifications (user_id, kind, title, body) VALUES (?,?,?,?)',
@@ -69,7 +88,7 @@ async function activatePayment(db, paymentId, newStatus, reviewerId) {
   if (!pay) return false;
   if (pay.status === 'paid' && newStatus === 'paid') return true;
   await db.run(`UPDATE payments SET status=?, reviewed_by=?, reviewed_at=datetime('now') WHERE id=?`, newStatus, reviewerId, paymentId);
-  if (newStatus === 'paid') await grantPlan(db, pay.user_id, pay.plan_id);
+  if (newStatus === 'paid') await grantPlan(db, pay.user_id, pay.plan_id, pay.period);
   return true;
 }
 
@@ -124,7 +143,7 @@ export async function handleApi(request, env) {
 
   // ---- auth ----
   if (path === '/api/auth/register' && method === 'POST') {
-    if (auth.rateLimited(`rl:${ip}`, 60000, 10)) return json({ error: 'rate_limited' }, 429);
+    if (await rateLimitedDb(db, `reg:${ip}`, 600000, 10)) return json({ error: 'rate_limited' }, 429);
     const { email, password, name, lang } = await readBody();
     if (!EMAIL_RE.test(String(email || ''))) return json({ error: 'invalid_email' }, 400);
     if (typeof password !== 'string' || password.length < 8) return json({ error: 'password_too_short' }, 400);
@@ -144,8 +163,9 @@ export async function handleApi(request, env) {
   }
 
   if (path === '/api/auth/login' && method === 'POST') {
-    if (auth.rateLimited(`rl:${ip}`, 60000, 10)) return json({ error: 'rate_limited' }, 429);
+    if (await rateLimitedDb(db, `lgi:${ip}`, 600000, 20)) return json({ error: 'rate_limited' }, 429);
     const { email, password } = await readBody();
+    if (await rateLimitedDb(db, `lge:${String(email || '').toLowerCase().slice(0, 100)}`, 600000, 8)) return json({ error: 'rate_limited' }, 429);
     const u = await db.get('SELECT * FROM users WHERE email=? AND status=?', String(email || ''), 'active');
     if (!u || !auth.checkPassword(String(password || ''), u.password_hash)) return json({ error: 'invalid_credentials' }, 401);
     await auth.audit(db, u.id, 'login', 'user', u.id, '', ip);
@@ -154,7 +174,7 @@ export async function handleApi(request, env) {
   }
 
   if (path === '/api/auth/forgot' && method === 'POST') {
-    if (auth.rateLimited(`fg:${ip}`, 3600000, 5)) return json({ error: 'rate_limited' }, 429);
+    if (await rateLimitedDb(db, `fg:${ip}`, 3600000, 5)) return json({ error: 'rate_limited' }, 429);
     const { email } = await readBody();
     await ensureResetTable(db);
     const u = EMAIL_RE.test(String(email || '')) ? await db.get('SELECT id, email FROM users WHERE email=? AND status=?', String(email), 'active') : null;
@@ -172,7 +192,7 @@ export async function handleApi(request, env) {
   }
 
   if (path === '/api/auth/reset' && method === 'POST') {
-    if (auth.rateLimited(`rs:${ip}`, 60000, 10)) return json({ error: 'rate_limited' }, 429);
+    if (await rateLimitedDb(db, `rs:${ip}`, 600000, 10)) return json({ error: 'rate_limited' }, 429);
     const { token, password } = await readBody();
     if (typeof password !== 'string' || password.length < 8) return json({ error: 'password_too_short' }, 400);
     if (!/^[a-f0-9]{64}$/.test(String(token || ''))) return json({ error: 'invalid_token' }, 400);
@@ -231,15 +251,16 @@ export async function handleApi(request, env) {
       const lang = body.lang || user.preferred_lang || 'ar';
       const limit = kind === 'mode' ? plan.generations_limit : plan.tools_limit;
       if (limit >= 0) {
-        const used = (await db.get(`SELECT COUNT(*) c FROM ai_usage WHERE user_id=? AND date(created_at)=date('now')`, user.id)).c;
+        const used = (await db.get(`SELECT COUNT(*) c FROM ai_usage WHERE user_id=? AND action=? AND date(created_at)=date('now')`, user.id, kind)).c;
         if (used >= limit) return json({ error: 'limit_reached', plan: plan.code, limit }, 402);
       }
-      if ((await auth.creditBalance(db, user.id)) <= 0) return json({ error: 'no_credits' }, 402);
       for (const f of entry.inputs) {
         if (f.required && !(body.input || {})[f.key]) return json({ error: 'missing_field', field: f.key }, 400);
       }
-      const result = await runGenerator(entry, body.input || {}, lang === 'en' ? 'en' : 'ar', db, env);
-      await auth.addCredits(db, user.id, -1, `${kind}:${entry.code}`);
+      if (!(await spendCredit(db, user.id, `${kind}:${entry.code}`))) return json({ error: 'no_credits' }, 402);
+      let result;
+      try { result = await runGenerator(entry, body.input || {}, lang === 'en' ? 'en' : 'ar', db, env); }
+      catch (e) { await auth.addCredits(db, user.id, 1, `refund:${kind}:${entry.code}`); throw e; }
       await db.run('INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,?,1)', user.id, kind, entry.code);
       return json({ ok: true, result, remaining_credits: await auth.creditBalance(db, user.id) });
     } catch (e) {
@@ -731,9 +752,12 @@ export async function handleApi(request, env) {
     const plan = await db.get('SELECT * FROM plans WHERE code=? AND active=1', String(plan_code || ''));
     if (!plan) return json({ error: 'unknown_plan' }, 404);
     if (plan.code === 'free') return json({ error: 'free_is_default' }, 400);
+    const pend = await db.get(`SELECT COUNT(*) c FROM payments WHERE user_id=? AND status='pending'`, user.id);
+    if (pend && pend.c >= 3) return json({ error: 'too_many_pending' }, 429);
+    try { await db.run('ALTER TABLE payments ADD COLUMN period TEXT'); } catch (e) {}
     const amount = period === 'annual' ? plan.price_annual : plan.price_monthly;
-    const info = await db.run('INSERT INTO payments (user_id, plan_id, amount, currency, method, status, reference) VALUES (?,?,?,?,?,?,?)',
-      user.id, plan.id, amount, 'EGP', ['manual', 'provider'].includes(payMethod) ? payMethod : 'manual', 'pending', String(reference || '').slice(0, 200));
+    const info = await db.run('INSERT INTO payments (user_id, plan_id, amount, currency, method, status, reference, period) VALUES (?,?,?,?,?,?,?,?)',
+      user.id, plan.id, amount, 'EGP', ['manual', 'provider'].includes(payMethod) ? payMethod : 'manual', 'pending', String(reference || '').slice(0, 200), period === 'annual' ? 'annual' : 'monthly');
     await auth.audit(db, user.id, 'payment_request', 'payment', info.lastInsertRowid, `${plan.code}/${period || 'monthly'}/${amount}`, ip);
     await notifyOwner(db, `${user.email} requested ${plan.name_en} (${amount} EGP). Ref: ${String(reference || '-').slice(0, 60)}. Review it in Admin > Payments.`);
     return json({ ok: true, payment_id: info.lastInsertRowid, status: 'pending',
@@ -861,4 +885,4 @@ export async function handleApi(request, env) {
   }
 
   return json({ error: 'not_found' }, 404);
-    }
+}
