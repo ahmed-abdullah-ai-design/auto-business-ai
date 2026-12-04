@@ -1,12 +1,12 @@
-// AUTO BUSINESS AI - SPA core: i18n, router, API, landing, auth
+// EDARA | إدارة - SPA core: i18n, router, API, landing, auth
 const state = { lang: localStorage.getItem('ab_lang') || 'ar', user: null, catalog: null, plans: [] };
 
 const STR = {
   ar: {
-    tagline: 'من مجرد فكرة إلى مشروع حقيقي قابل للتنفيذ.',
+    tagline: 'فكّر. خطّط. أدر. انطلق.',
     login: 'تسجيل الدخول', register: 'إنشاء حساب', logout: 'خروج', dashboard: 'لوحة التحكم', tools: 'الأدوات', pricing: 'الباقات', support: 'الدعم', admin: 'الإدارة',
-    hero_title_1: 'حوّل', hero_title_2: 'فكرتك', hero_title_3: 'إلى مشروع حقيقي',
-    hero_sub: 'مولّد أعمال ذكي يبني لك خطة، هوية، تسويق وأدوات جاهزة للتنفيذ — بالعربية والإنجليزية.',
+    hero_title_1: 'فكّر. خطّط.', hero_title_2: 'أدر.', hero_title_3: 'انطلق.',
+    hero_sub: 'إدارة ذكية لمشروعك: خطة وهوية وتسويق وأدوات جاهزة للتنفيذ، بالعربية والإنجليزية.',
     cta_start: 'أنشئ مشروعك الآن', cta_plans: 'شوف الخطط',
     how_title: 'كيف يعمل', how1: 'اكتب فكرتك', how1d: 'جملة واحدة تكفي للبدء', how2: 'اختر الوضع أو الأداة', how2d: '11 وضع توليد و27 أداة متخصصة', how3: 'احصل على خطة جاهزة', how3d: 'نتائج منظمة قابلة للتعديل والحفظ',
     tools_title: 'أدوات الأعمال', modes_title: 'أوضاع التوليد', pricing_title: 'خطط الأسعار', faq_title: 'الأسئلة الشائعة',
@@ -52,10 +52,10 @@ const STR = {
     email_off_note: 'إشعارات البريد الخارجي غير مفعّلة: تحتاج مفاتيح SMTP من لوحة الإدارة ← الإعدادات (smtp_host, smtp_port, smtp_user, smtp_from). إشعاراتك داخل المنصة تعمل الآن.',
   },
   en: {
-    tagline: 'Your Idea. Your Business. Your Future.',
+    tagline: 'Think. Plan. Manage. Launch.',
     login: 'Log in', register: 'Sign up', logout: 'Log out', dashboard: 'Dashboard', tools: 'Tools', pricing: 'Pricing', support: 'Support', admin: 'Admin',
-    hero_title_1: 'Turn', hero_title_2: 'your idea', hero_title_3: 'into a real business',
-    hero_sub: 'An AI business factory that builds your plan, brand, marketing and tools — in Arabic and English.',
+    hero_title_1: 'Think. Plan.', hero_title_2: 'Manage.', hero_title_3: 'Launch.',
+    hero_sub: 'Smart management for your business: plan, brand, marketing and ready-to-use tools, in Arabic and English.',
     cta_start: 'Create your business', cta_plans: 'See plans',
     how_title: 'How it works', how1: 'Write your idea', how1d: 'One sentence is enough to start', how2: 'Pick a mode or tool', how2d: '11 generation modes and 27 specialized tools', how3: 'Get a ready plan', how3d: 'Structured results you can edit and save',
     tools_title: 'Business tools', modes_title: 'Generation modes', pricing_title: 'Pricing', faq_title: 'FAQ',
@@ -359,6 +359,7 @@ function plansHTML() {
     const feats = (() => { try { return JSON.parse(p.features); } catch { return []; } })();
     const isCurrent = state.user && state.user.plan && state.user.plan.code === p.code;
     return `<div class="card plan-card ${p.code === 'professional' ? 'featured' : ''}">
+      ${p.code === 'professional' ? `<span class="plan-tag">${state.lang === 'en' ? 'Recommended' : 'الأنسب للنمو'}</span>` : ''}
       <h3>${esc(name)}</h3>
       <div class="price">${p.price_monthly === 0 ? t('free') : p.price_monthly + ' EGP'}<span style="font-size:.8rem;color:var(--muted)">${t('month')}</span></div>
       ${p.price_annual ? `<div class="muted" style="font-size:.85rem">${p.price_annual} EGP ${t('year')}</div>` : ''}
