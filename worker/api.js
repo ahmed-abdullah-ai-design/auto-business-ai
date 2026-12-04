@@ -53,6 +53,25 @@ async function activatePayment(db, paymentId, newStatus, reviewerId) {
   return true;
 }
 
+const DEFAULT_PAY_INSTR = [
+  'Pay by Vodafone Cash or InstaPay, then enter your transfer reference below.',
+  'Vodafone Cash: [OWNER: ADD YOUR NUMBER IN ADMIN > SETTINGS > manual_payment_instructions]',
+  'InstaPay: [OWNER: ADD YOUR INSTAPAY ADDRESS IN ADMIN > SETTINGS > manual_payment_instructions]',
+  'ادفع عبر فودافون كاش أو إنستا باي ثم اكتب رقم العملية بالأسفل. يتم تفعيل خطتك بعد تأكيد التحويل.'
+].join('\n');
+
+async function notifyOwner(db, text) {
+  try {
+    const admins = await db.all(`SELECT id FROM users WHERE role='admin'`);
+    for (const ad of admins) await db.run('INSERT INTO notifications (user_id, kind, title, body) VALUES (?,?,?,?)', ad.id, 'billing', 'New payment request', text);
+  } catch (e) {}
+  try {
+    const tok = await auth.getSetting(db, 'telegram_bot_token', '');
+    const chat = await auth.getSetting(db, 'telegram_chat_id', '');
+    if (tok && chat) await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: 'AUTO BUSINESS AI: ' + text }) });
+  } catch (e) {}
+}
+
 async function simplifyPlans(db) {
   if (await auth.getSetting(db, 'plans_simple_v2', '') === '1') return;
   await db.run(`UPDATE plans SET name_ar='أساسي', name_en='Basic', price_monthly=2, price_annual=20, credits_monthly=100 WHERE code='starter'`);
@@ -641,6 +660,12 @@ export async function handleApi(request, env) {
     await simplifyPlans(db);
     return json({ plans: await db.all('SELECT code,name_ar,name_en,price_monthly,price_annual,generations_limit,tools_limit,projects_limit,credits_monthly,features FROM plans WHERE active=1 ORDER BY sort_order') });
   }
+  if (path === '/api/billing/instructions' && method === 'GET') {
+    return json({
+      instructions: await auth.getSetting(db, 'manual_payment_instructions', ''),
+      vodafone: await auth.getSetting(db, 'pay_vodafone_instructions', '') || 'Vodafone Cash number: [OWNER: ADD YOUR NUMBER IN ADMIN > SETTINGS > pay_vodafone_instructions]',
+      instapay: await auth.getSetting(db, 'pay_instapay_instructions', '') || 'InstaPay address: [OWNER: ADD YOUR INSTAPAY ADDRESS IN ADMIN > SETTINGS > pay_instapay_instructions]' });
+  }
   if (path === '/api/billing/subscribe' && method === 'POST') {
     await simplifyPlans(db);
     if (!user) return json({ error: 'auth_required' }, 401);
@@ -652,12 +677,13 @@ export async function handleApi(request, env) {
     const info = await db.run('INSERT INTO payments (user_id, plan_id, amount, currency, method, status, reference) VALUES (?,?,?,?,?,?,?)',
       user.id, plan.id, amount, 'USD', ['manual', 'provider'].includes(payMethod) ? payMethod : 'manual', 'pending', String(reference || '').slice(0, 200));
     await auth.audit(db, user.id, 'payment_request', 'payment', info.lastInsertRowid, `${plan.code}/${period || 'monthly'}/${amount}`, ip);
+    await notifyOwner(db, `${user.email} requested ${plan.name_en} ($${amount}). Ref: ${String(reference || '-').slice(0, 60)}. Review it in Admin > Payments.`);
     return json({ ok: true, payment_id: info.lastInsertRowid, status: 'pending',
-      instructions: await auth.getSetting(db, 'manual_payment_instructions', 'Contact support to complete payment. Your plan activates after admin confirmation.') });
+      instructions: await auth.getSetting(db, 'manual_payment_instructions', '') || DEFAULT_PAY_INSTR });
   }
   if (path === '/api/billing/payments' && method === 'GET') {
     if (!user) return json({ error: 'auth_required' }, 401);
-    return json({ payments: await db.all('SELECT id,amount,currency,method,status,reference,created_at FROM payments WHERE user_id=? ORDER BY created_at DESC', user.id) });
+    return json({ payments: await db.all('SELECT p.id,p.amount,p.currency,p.method,p.status,p.reference,p.created_at,pl.name_en plan_name_en,pl.name_ar plan_name_ar FROM payments p LEFT JOIN plans pl ON pl.id=p.plan_id WHERE p.user_id=? ORDER BY p.created_at DESC', user.id) });
   }
   const webhookMatch = path.match(/^\/api\/billing\/webhook\/([a-z0-9-]+)$/);
   if (webhookMatch && method === 'POST') {
@@ -753,4 +779,4 @@ export async function handleApi(request, env) {
   }
 
   return json({ error: 'not_found' }, 404);
-    }
+      }
