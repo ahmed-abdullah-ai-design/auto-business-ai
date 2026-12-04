@@ -11,7 +11,7 @@ async function pageDashboard() {
   const ftl = fin.totals || { revenue: 0, expenses: 0, net: 0 };
   return `
   ${startHereHTML(false)}
-  <div class="toolbar"><h2>${t('welcome')}, ${esc(u.name || u.email)} 👋</h2><a class="btn" href="#/wizard">${t('new_business')}</a></div>
+  <div class="toolbar"><h2>${t('welcome')}, ${esc(u.name || u.email)} 👋</h2><span><a class="btn ghost" href="#/pricing" style="margin-inline-end:8px">💎 ${t('pricing')}</a><a class="btn" href="#/wizard">${t('new_business')}</a></span></div>
   <div class="grid cols3">
     <div class="card dash-stat"><div class="num">${esc(planLabel(u.plan.code))}</div><div class="muted">${t('plan')}</div></div>
     <div class="card dash-stat"><div class="num">${u.credits}</div><div class="muted">${t('credits')}</div></div>
