@@ -332,8 +332,8 @@ function plansHTML() {
     const isCurrent = state.user && state.user.plan && state.user.plan.code === p.code;
     return `<div class="card plan-card ${p.code === 'professional' ? 'featured' : ''}">
       <h3>${esc(name)}</h3>
-      <div class="price">${p.price_monthly === 0 ? t('free') : '$' + p.price_monthly}<span style="font-size:.8rem;color:var(--muted)">${t('month')}</span></div>
-      ${p.price_annual ? `<div class="muted" style="font-size:.85rem">$${p.price_annual} ${t('year')}</div>` : ''}
+      <div class="price">${p.price_monthly === 0 ? t('free') : p.price_monthly + ' EGP'}<span style="font-size:.8rem;color:var(--muted)">${t('month')}</span></div>
+      ${p.price_annual ? `<div class="muted" style="font-size:.85rem">${p.price_annual} EGP ${t('year')}</div>` : ''}
       <ul>
         <li>${p.generations_limit < 0 ? '∞' : p.generations_limit} ${t('modes_title')}</li>
         <li>${p.tools_limit < 0 ? '∞' : p.tools_limit} ${t('tools')}</li>
