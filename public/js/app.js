@@ -361,7 +361,7 @@ function plansHTML() {
     return `<div class="card plan-card ${p.code === 'professional' ? 'featured' : ''}">
       ${p.code === 'professional' ? `<span class="plan-tag">${state.lang === 'en' ? 'Recommended' : 'الأنسب للنمو'}</span>` : ''}
       <h3>${esc(name)}</h3>
-      <div class="price">${p.price_monthly === 0 ? t('free') : p.price_monthly + ' EGP'}<span style="font-size:.8rem;color:var(--muted)">${t('month')}</span></div>
+      <div class="price">${p.price_monthly === 0 ? t('free') : p.price_monthly + ' EGP'}${p.price_monthly === 0 ? '' : `<span style="font-size:.8rem;color:var(--muted)"> ${t('month')}</span>`}</div>
       ${p.price_annual ? `<div class="muted" style="font-size:.85rem">${p.price_annual} EGP ${t('year')}</div>` : ''}
       <ul>
         <li>${p.generations_limit < 0 ? '∞' : p.generations_limit} ${t('modes_title')}</li>
