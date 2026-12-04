@@ -11,8 +11,9 @@ async function pageDashboard() {
   const ftl = fin.totals || { revenue: 0, expenses: 0, net: 0 };
   return `
   <div class="toolbar"><h2>${t('welcome')}, ${esc(u.name || u.email)} 👋</h2><a class="btn" href="#/modes">${t('new_business')}</a></div>
+  ${startHereHTML(false)}
   <div class="grid cols3">
-    <div class="card dash-stat"><div class="num">${esc(u.plan.code)}</div><div class="muted">${t('plan')}</div></div>
+    <div class="card dash-stat"><div class="num">${esc(planLabel(u.plan.code))}</div><div class="muted">${t('plan')}</div></div>
     <div class="card dash-stat"><div class="num">${u.credits}</div><div class="muted">${t('credits')}</div></div>
     <div class="card dash-stat"><div class="num">${projects.projects.length}</div><div class="muted">${t('my_projects')}</div></div>
   </div>
@@ -25,7 +26,7 @@ async function pageDashboard() {
   <h2 class="section-title">${t('my_projects')}</h2>
   <div class="grid cols3">${projects.projects.slice(0, 6).map(p => `
     <div class="card"><h3>${esc(p.title)}</h3><p>${esc(p.idea).slice(0, 120)}</p>
-    <div style="margin-top:8px"><span class="badge">${esc(p.status)}</span> <span class="badge">${esc(p.mode)}</span></div></div>`).join('') || `<div class="card"><p class="muted">—</p></div>`}</div>
+    <div style="margin-top:8px"><span class="badge">${esc(statusLabel(p.status))}</span></div></div>`).join('') || `<div class="card"><p class="muted">—</p></div>`}</div>
   <h2 class="section-title">${t('tasks')}</h2>
   <div class="card">
     <form id="task-form" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
