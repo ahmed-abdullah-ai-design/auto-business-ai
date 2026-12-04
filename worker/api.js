@@ -22,9 +22,13 @@ async function runGenerator(entry, input, lang, db, env) {
   if (await aiw.aiEnabled(db, env)) {
     try {
       const cfg = await aiw.aiConfig(db, env);
-      const sys = lang === 'ar' ? 'أنت مستشار أعمال محترف. أجب بالعربية بشكل عملي ومختصر.' : 'You are a professional business consultant. Answer in English, practical and concise.';
-      const userMsg = `${entry.name_en}\nInputs: ${JSON.stringify(input || {})}\nLocal structured result: ${JSON.stringify(result.sections.map((s) => s.heading))}`;
-      const content = await aiw.chat(cfg, [{ role: 'system', content: sys }, { role: 'user', content: userMsg }], { maxTokens: 1500 });
+      const sys = lang === 'ar'
+        ? 'أنت مستشار أعمال خبير ومتخصص في المشاريع الصغيرة في مصر. اكتب بالعربية المصرية المبسطة والواضحة. كن محددًا وعمليًا: استخدم تفاصيل مشروع المستخدم نفسه (الفكرة، الجمهور، السوق، رأس المال، العملة) وأعط أمثلة وأرقامًا تقريبية بعملته ونصوصًا جاهزة للاستخدام. لا تكرر عناوين النتيجة المحلية ولا تكتب كلامًا عامًا أو حشوًا. استخدم عناوين قصيرة ونقاطًا، وانهِ بخطة عمل لأول 7 أيام. وضّح أن الأرقام تقديرية.'
+        : 'You are an expert small-business consultant. Write clear, practical English. Be specific: use the user\'s own project details (idea, audience, market, capital, currency) and give concrete examples, rough numbers in their currency and ready-to-use copy. Do not repeat the local result headings and do not write generic filler. Use short headings and bullets, and end with a 7-day action plan. Say that numbers are estimates.';
+      let localSummary = '';
+      try { localSummary = JSON.stringify(result.sections).slice(0, 5000); } catch (e) { localSummary = ''; }
+      const userMsg = `Task: ${entry.name_en}\nUser inputs: ${JSON.stringify(input || {})}\nLocal template result (for context, do not repeat it): ${localSummary}\n\nWrite the deep-dive section that makes this result specific and actionable for this exact project.`;
+      const content = await aiw.chat(cfg, [{ role: 'system', content: sys }, { role: 'user', content: userMsg }], { maxTokens: 1800 });
       if (content) {
         result.sections.push({ heading: lang === 'ar' ? 'تحليل إضافي بالذكاء الاصطناعي' : 'AI deep-dive', text: content });
         result.engine = 'ai';
@@ -779,4 +783,4 @@ export async function handleApi(request, env) {
   }
 
   return json({ error: 'not_found' }, 404);
-      }
+}
