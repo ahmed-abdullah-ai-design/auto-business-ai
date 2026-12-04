@@ -1,6 +1,6 @@
 :root {
-  --bg: #0e1116; --panel: #171c24; --panel2: #1e2530; --border: #2a3342;
-  --text: #e8ecf2; --muted: #9aa7b8; --gold: #e8b64c; --gold2: #c9962e;
+  --bg: #061327; --panel: #0c2142; --panel2: #112b55; --border: #223e6b;
+  --text: #f3f6fb; --muted: #a9b6cb; --gold: #d9ab43; --gold2: #b88a27;
   --accent: #4c8de8; --ok: #3fbf7f; --bad: #e05c5c; --radius: 12px;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -22,7 +22,7 @@ main { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; padding: 24px 16
 .btn.sm { padding: 5px 10px; font-size: .82rem; }
 .btn.bad { background: var(--bad); color: #fff; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
-.hero { text-align: center; padding: 60px 16px; background: linear-gradient(160deg, #171c24 0%, #0e1116 70%); border: 1px solid var(--border); border-radius: 20px; margin-bottom: 28px; }
+.hero { text-align: center; padding: 60px 16px; background: radial-gradient(900px 300px at 80% 0%, rgba(217,171,67,.14), transparent 60%), linear-gradient(160deg, #0f2a55 0%, #061327 72%); border: 1px solid var(--border); border-radius: 20px; margin-bottom: 28px; }
 .hero h1 { font-size: 2.2rem; margin-bottom: 12px; }
 .hero h1 .gold { color: var(--gold); }
 .hero p { color: var(--muted); font-size: 1.1rem; margin-bottom: 24px; max-width: 640px; margin-inline: auto; }
@@ -145,3 +145,28 @@ body.has-menu.menu-open .more-btn { display: none; }
   body.has-menu #pa-btn { bottom: 84px !important; }
   input, select, textarea, .btn { min-height: 44px; }
 }
+
+/* EDARA brand */
+.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; }
+.brand img { display: block; border-radius: 9px; }
+.brand .bn { display: inline-flex; align-items: center; gap: 8px; direction: ltr; line-height: 1; }
+.brand .bn b { color: #fff; font-weight: 800; letter-spacing: .14em; font-size: 1.05rem; }
+.brand .bn b.bar { letter-spacing: 0; font-size: 1.15rem; color: var(--gold); }
+.brand .bn i { width: 2px; height: 18px; background: var(--gold2); border-radius: 2px; display: inline-block; }
+#topbar { background: rgba(8,24,50,.92); backdrop-filter: blur(8px); }
+.btn, .card, #nav a, .tabs a { transition: background .2s, border-color .2s, transform .2s, box-shadow .2s; }
+.btn { background: linear-gradient(135deg, #f1cf7a, var(--gold)); }
+.btn:hover { background: linear-gradient(135deg, #f6d98a, #c9962b); transform: translateY(-1px); }
+.btn.ghost { background: transparent; }
+.card:hover { border-color: #2f5189; }
+.hero h1 { letter-spacing: .01em; }
+.plan-card { position: relative; padding: 24px 20px; gap: 10px; border-radius: 16px; background: linear-gradient(180deg, var(--panel2), var(--panel)); }
+.plan-card h3 { font-size: 1.15rem; }
+.plan-card .price { font-size: 2.3rem; line-height: 1.1; }
+.plan-card ul { list-style: none; padding: 0; margin: 6px 0 12px; display: flex; flex-direction: column; gap: 8px; }
+.plan-card li { padding-inline-start: 24px; position: relative; color: var(--text); }
+.plan-card li::before { content: "\2713"; position: absolute; inset-inline-start: 0; color: var(--gold); font-weight: 800; }
+.plan-card.featured { border: 2px solid var(--gold); box-shadow: 0 10px 40px rgba(217,171,67,.18); background: linear-gradient(180deg, #17356a, var(--panel)); }
+.plan-card .plan-tag { position: absolute; top: -12px; inset-inline-end: 16px; background: var(--gold); color: #1a1300; font-size: .75rem; font-weight: 800; padding: 3px 12px; border-radius: 20px; }
+.plan-card .btn { margin-top: auto; text-align: center; padding: 12px 18px; }
+@media (max-width: 760px) { .brand .bn b { font-size: .95rem; letter-spacing: .1em; } .brand img { width: 30px; height: 30px; } }
