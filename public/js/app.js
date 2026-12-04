@@ -126,26 +126,33 @@ function renderNav() {
   const u = state.user;
   const items = [];
   if (u) {
-    items.push(`<a href="#/dash" data-r="dash">${t('dashboard')}</a>`);
-    items.push(`<a href="#/modes" data-r="modes">${t('modes_title')}</a>`);
-    items.push(`<a href="#/tools" data-r="tools">${t('tools')}</a>`);
-    items.push(`<a href="#/advisor" data-r="advisor">${t('advisor')}</a>`);
-    items.push(`<a href="#/board" data-r="board">${t('board')}</a>`);
-    items.push(`<a href="#/finance" data-r="finance">${t('finance')}</a>`);
-    items.push(`<a href="#/crm" data-r="crm">${t('crm')}</a>`);
-    items.push(`<a href="#/documents" data-r="documents">${t('documents')}</a>`);
-    items.push(`<a href="#/skills" data-r="skills">${t('skills')}</a>`);
-    items.push(`<a href="#/workspaces" data-r="workspaces">${t('workspaces')}</a>`);
-    items.push(`<a href="#/projects" data-r="projects">${t('my_projects')}</a>`);
-    items.push(`<a href="#/pricing" data-r="pricing">${t('pricing')}</a>`);
-    items.push(`<a href="#/support" data-r="support">${t('support')}</a>`);
+    items.push(`<a href="#/dash" data-r="dash"><i class="ni">🏠</i><span>${t('dashboard')}</span></a>`);
+    items.push(`<a href="#/modes" data-r="modes"><i class="ni">🧩</i><span>${t('modes_title')}</span></a>`);
+    items.push(`<a href="#/tools" data-r="tools"><i class="ni">🛠️</i><span>${t('tools')}</span></a>`);
+    items.push(`<a href="#/advisor" data-r="advisor"><i class="ni">🧠</i><span>${t('advisor')}</span></a>`);
+    items.push(`<a href="#/board" data-r="board"><i class="ni">👥</i><span>${t('board')}</span></a>`);
+    items.push(`<a href="#/finance" data-r="finance"><i class="ni">💰</i><span>${t('finance')}</span></a>`);
+    items.push(`<a href="#/crm" data-r="crm"><i class="ni">🤝</i><span>${t('crm')}</span></a>`);
+    items.push(`<a href="#/documents" data-r="documents"><i class="ni">📄</i><span>${t('documents')}</span></a>`);
+    items.push(`<a href="#/skills" data-r="skills"><i class="ni">🎓</i><span>${t('skills')}</span></a>`);
+    items.push(`<a href="#/workspaces" data-r="workspaces"><i class="ni">🏢</i><span>${t('workspaces')}</span></a>`);
+    items.push(`<a href="#/projects" data-r="projects"><i class="ni">📁</i><span>${t('my_projects')}</span></a>`);
+    items.push(`<a href="#/pricing" data-r="pricing"><i class="ni">💎</i><span>${t('pricing')}</span></a>`);
+    items.push(`<a href="#/support" data-r="support"><i class="ni">🛟</i><span>${t('support')}</span></a>`);
     items.push(`<a href="#/notifications" data-r="notifications">🔔${state.unread ? ` <span class="badge gold">${state.unread}</span>` : ''}</a>`);
-    items.push(`<a href="#/profile" data-r="profile">${t('profile')}</a>`);
-    if (u.role === 'admin') items.push(`<a href="#/admin" data-r="admin">${t('admin')}</a>`);
+    items.push(`<a href="#/profile" data-r="profile"><i class="ni">👤</i><span>${t('profile')}</span></a>`);
+    if (u.role === 'admin') items.push(`<a href="#/admin" data-r="admin"><i class="ni">⚙️</i><span>${t('admin')}</span></a>`);
   } else {
-    items.push(`<a href="#/pricing" data-r="pricing">${t('pricing')}</a>`);
+    items.push(`<a href="#/pricing" data-r="pricing"><i class="ni">💎</i><span>${t('pricing')}</span></a>`);
   }
   document.getElementById('nav').innerHTML = items.join('');
+  let mb = document.getElementById('menu-btn');
+  if (!mb) { mb = document.createElement('button'); mb.id = 'menu-btn'; mb.type = 'button'; document.getElementById('nav').before(mb);
+    mb.onclick = () => document.body.classList.toggle('menu-open');
+    document.getElementById('nav').addEventListener('click', e => { if (e.target.closest('a')) document.body.classList.remove('menu-open'); }); }
+  mb.innerHTML = '☰ ' + (state.lang === 'ar' ? 'القائمة' : 'Menu');
+  mb.style.display = u ? '' : 'none';
+  document.body.classList.toggle('has-menu', !!u);
   document.getElementById('auth-area').innerHTML = u
     ? `<span class="badge gold">${esc(u.name || u.email)}</span> <button class="btn ghost sm" onclick="doLogout()">${t('logout')}</button>`
     : `<a class="btn ghost sm" href="#/login">${t('login')}</a> <a class="btn sm" href="#/register">${t('register')}</a>`;
