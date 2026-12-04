@@ -353,7 +353,7 @@ export async function handleApi(request, env) {
       try {
         const cfg = await aiw.aiConfig(db, env);
         const sys = lang === 'ar' ? 'أنت محرر عقود وعروض أعمال محترف. حسّن الصياغة بالعربية مع الحفاظ على كل الأرقام والحقائق كما هي دون زيادة. أعد المستند كاملًا بصيغة Markdown.' : 'You are a professional business document editor. Improve the wording in English while keeping every number and fact exactly as given. Return the full document in Markdown.';
-        const polished = await aiw.chat(cfg, [{ role: 'system', content: sys }, { role: 'user', content: md }], { maxTokens: 2500 });
+        const polished = await aiw.chat(cfg, [{ role: 'system', content: sys }, { role: 'user', content: md }], { maxTokens: 2500, plain: false });
         if (polished) { md = polished; engine = 'ai'; }
       } catch (e) { /* keep local document */ }
     }
