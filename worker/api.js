@@ -54,11 +54,12 @@ async function activatePayment(db, paymentId, newStatus, reviewerId) {
 }
 
 async function simplifyPlans(db) {
-  if (await auth.getSetting(db, 'plans_simple_v1', '') === '1') return;
+  if (await auth.getSetting(db, 'plans_simple_v2', '') === '1') return;
   await db.run(`UPDATE plans SET name_ar='أساسي', name_en='Basic', price_monthly=2, price_annual=20, credits_monthly=100 WHERE code='starter'`);
   await db.run(`UPDATE plans SET name_ar='بلس', name_en='Plus', price_monthly=5, price_annual=50, credits_monthly=500 WHERE code='professional'`);
+  await db.run(`UPDATE plans SET generations_limit=10, tools_limit=20, projects_limit=10, credits_monthly=30 WHERE code='free'`);
   await db.run(`UPDATE plans SET active=0 WHERE code IN ('business','enterprise')`);
-  await auth.setSetting(db, 'plans_simple_v1', '1');
+  await auth.setSetting(db, 'plans_simple_v2', '1');
 }
 
 export async function handleApi(request, env) {
@@ -92,7 +93,7 @@ export async function handleApi(request, env) {
     const uid = info.lastInsertRowid;
     const freePlan = await db.get(`SELECT id FROM plans WHERE code='free'`);
     await db.run('INSERT INTO subscriptions (user_id, plan_id, status, period) VALUES (?,?,?,?)', uid, freePlan.id, 'active', 'monthly');
-    await auth.addCredits(db, uid, 10, 'welcome_free_plan');
+    await auth.addCredits(db, uid, 30, 'welcome_free_plan');
     await auth.audit(db, uid, 'register', 'user', uid, email, ip);
     const token = await auth.createSession(db, uid);
     return json({ ok: true, role }, 200, { 'Set-Cookie': auth.sessionCookie(token) });
@@ -752,4 +753,4 @@ export async function handleApi(request, env) {
   }
 
   return json({ error: 'not_found' }, 404);
-  }
+    }
