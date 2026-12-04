@@ -1,4 +1,4 @@
-// AUTO BUSINESS AI - site explainer video (landing, dashboard, #/guide)
+// EDARA | إدارة - site explainer video (landing, dashboard, #/guide)
 (function () {
   const css = document.createElement('style');
   css.textContent = '.guide-card{margin:22px auto;max-width:880px;width:100%}.guide-card h3{margin:0 0 6px}.guide-card p{margin:0 0 10px}.guide-video{position:relative;width:100%;aspect-ratio:16/9;background:#0b1426;border:2px solid var(--gold,#d4af37);border-radius:12px;overflow:hidden}.guide-video video{position:absolute;inset:0;width:100%;height:100%;display:block}.guide-toc{margin-top:12px;font-size:.9rem;line-height:1.9}@media(max-width:760px){.guide-card{margin:14px auto}}';
@@ -223,10 +223,10 @@
   };
   window.abExportPdf = function () {
     const box = document.getElementById('result-box'); if (!box) return;
-    const title = (state.lastResult && state.lastResult.title) || 'AUTO BUSINESS AI';
+    const title = (state.lastResult && state.lastResult.title) || 'EDARA | إدارة';
     const w = window.open('', '_blank');
     if (!w) { window.print(); return; }
-    w.document.write('<!doctype html><html lang="' + L() + '" dir="' + (L() === 'ar' ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"><title>' + E(title) + '</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#111;margin:24px;line-height:1.7}h1,h2,h3{color:#0b1b3a}table{border-collapse:collapse;width:100%;margin:10px 0}td,th{border:1px solid #999;padding:6px;text-align:start}th{background:#eee}.hd{border-bottom:3px solid #d4af37;margin-bottom:14px;padding-bottom:6px;font-weight:700;color:#0b1b3a}</style></head><body><div class="hd">AUTO BUSINESS AI</div><h1>' + E(title) + '</h1>' + box.innerHTML + '</body></html>');
+    w.document.write('<!doctype html><html lang="' + L() + '" dir="' + (L() === 'ar' ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"><title>' + E(title) + '</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#111;margin:24px;line-height:1.7}h1,h2,h3{color:#0b1b3a}table{border-collapse:collapse;width:100%;margin:10px 0}td,th{border:1px solid #999;padding:6px;text-align:start}th{background:#eee}.hd{border-bottom:3px solid #d4af37;margin-bottom:14px;padding-bottom:6px;font-weight:700;color:#0b1b3a}</style></head><body><div class="hd">EDARA | إدارة</div><h1>' + E(title) + '</h1>' + box.innerHTML + '</body></html>');
     w.document.close(); w.focus(); setTimeout(() => { try { w.print(); } catch (e) {} }, 400);
   };
   async function financeCsv() {
