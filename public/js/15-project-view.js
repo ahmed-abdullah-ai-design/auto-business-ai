@@ -30,8 +30,9 @@
     const res = await api('/projects/' + encodeURIComponent(id)).catch(() => null);
     const p = res && (res.project || res);
     if (!p || !p.id) return `<div class="toolbar"><h2>404</h2></div><div class="card"><p>${esc(L('المشروع غير موجود أو ليس من مشاريعك.', 'This project does not exist or is not yours.'))}</p></div>`;
-    let secs = [];
-    try { secs = (JSON.parse(p.content || '{}').sections) || []; } catch (e) { secs = []; }
+    let content = p.content;
+    if (typeof content === 'string') { try { content = JSON.parse(content); } catch (e) { content = {}; } }
+    const secs = (content && content.sections) || [];
     const body = secs.length
       ? secs.map((s, i) => `<div class="card" style="margin-top:12px"><h3>${i + 1}. ${esc(s.heading || '')}</h3><div style="white-space:pre-wrap;line-height:1.9">${esc(s.text || '')}</div></div>`).join('')
       : `<div class="card" style="margin-top:12px"><p>${esc(L('المشروع محفوظ بدون أقسام.', 'This project was saved without sections.'))}</p></div>`;
