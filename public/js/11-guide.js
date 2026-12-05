@@ -121,7 +121,7 @@
     en: { open: '💬 Ask the project assistant', title: 'Project assistant', hello: 'Hi! Ask me anything about your project: the idea, pricing, marketing, customers, the plan, or how to use any part of the site.', ph: 'Type your question…', send: 'Send', login: 'Please log in first to use the assistant.', cost: 'Each message uses 1 credit.', err: 'Something went wrong. Please try again shortly.', nocredit: 'You are out of credits. Upgrade from the Pricing page.', close: 'Close' }
   };
   const cs = document.createElement('style');
-  cs.textContent = '#pa-btn{position:fixed;bottom:16px;inset-inline-start:16px;z-index:9998;background:var(--gold,#d4af37);color:#111;border:0;border-radius:999px;padding:12px 18px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4)}#pa-panel{position:fixed;bottom:16px;inset-inline-start:16px;z-index:9999;width:360px;max-width:calc(100vw - 24px);height:480px;max-height:calc(100vh - 32px);display:none;flex-direction:column;background:#0f172a;border:1px solid var(--gold,#d4af37);border-radius:14px;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,.5)}#pa-panel.open{display:flex}#pa-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#0b1426;color:var(--gold,#d4af37);font-weight:700}#pa-head button{background:none;border:0;color:#fff;font-size:1.1rem;cursor:pointer}#pa-log{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}.pa-m{padding:8px 12px;border-radius:12px;font-size:.9rem;line-height:1.7;white-space:pre-wrap;max-width:90%}.pa-u{align-self:flex-start;background:#1e293b;color:#fff}.pa-a{align-self:flex-end;background:#14213d;color:#e8e8e8;border:1px solid #2a3a5c}#pa-note{font-size:.72rem;color:#94a3b8;padding:0 12px 6px}#pa-form{display:flex;gap:6px;padding:8px;border-top:1px solid #22304f}#pa-form textarea{flex:1;resize:none;height:44px;border-radius:8px;border:1px solid #2a3a5c;background:#111c33;color:#fff;padding:8px;font:inherit}#pa-form button{background:var(--gold,#d4af37);border:0;border-radius:8px;padding:0 14px;font-weight:700;cursor:pointer}@media(max-width:760px){#pa-panel{inset-inline-start:8px;bottom:8px;width:calc(100vw - 16px);height:70vh}}';
+  cs.textContent = '#pa-btn{position:fixed;bottom:16px;inset-inline-start:16px;z-index:9998;background:var(--gold,#d4af37);color:#111;border:0;border-radius:999px;padding:12px 18px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4)}#pa-panel{position:fixed;bottom:16px;inset-inline-start:16px;z-index:9999;width:360px;max-width:calc(100vw - 24px);height:480px;max-height:calc(100vh - 32px);display:none;flex-direction:column;background:#0f172a;border:1px solid var(--gold,#d4af37);border-radius:14px;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,.5)}#pa-panel.open{display:flex}#pa-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#0b1426;color:var(--gold,#d4af37);font-weight:700}#pa-head button{background:none;border:0;color:#fff;font-size:1.1rem;cursor:pointer}#pa-log{flex:1;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}.pa-m{padding:8px 12px;border-radius:12px;font-size:.9rem;line-height:1.7;white-space:pre-wrap;max-width:90%}.pa-u{align-self:flex-start;background:#1e293b;color:#fff}.pa-a{align-self:flex-end;background:#14213d;color:#e8e8e8;border:1px solid #2a3a5c}#pa-note{font-size:.72rem;color:#94a3b8;padding:0 12px 6px}#pa-form{display:flex;gap:6px;padding:8px;border-top:1px solid #22304f}#pa-form textarea{flex:1;resize:none;height:44px;border-radius:8px;border:1px solid #2a3a5c;background:#111c33;color:#fff;padding:8px;font:inherit}#pa-form button{background:var(--gold,#d4af37);border:0;border-radius:8px;padding:0 14px;font-weight:700;cursor:pointer}@media(max-width:760px){#pa-panel{inset-inline-start:8px;bottom:8px;width:calc(100vw - 16px);height:70vh}#pa-btn{bottom:74px;padding:10px 14px;font-size:.85rem}}@media(max-width:420px){#topbar{padding:6px 8px;gap:6px}.top-actions{gap:4px}#topbar .btn{padding:6px 9px;font-size:.8rem}#topbar .brand{font-size:.95rem}}';
   document.head.appendChild(cs);
   const btn = document.createElement('button'); btn.id = 'pa-btn'; btn.type = 'button';
   const panel = document.createElement('div'); panel.id = 'pa-panel';
@@ -432,5 +432,117 @@
   }
   new MutationObserver(go).observe(document.getElementById('app'), { childList: true });
   window.addEventListener('hashchange', function () { setTimeout(go, 150); });
+  go();
+})();
+
+// ===== EDARA Workspace: marketing + reports + account sections =====
+(function () {
+  function L() { return (typeof state !== 'undefined' && state.lang === 'en') ? 'en' : 'ar'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  var T = {
+    ar: {
+      mh: '📣 التسويق', msub: 'أدوات تسويق جاهزة، وكل اللي حفظته منها',
+      rh: '📄 تقاريري', rsub: 'كل النتائج اللي حفظتها من الأدوات والدراسات',
+      sh: '⚙️ الحساب والاشتراك', plan: 'الباقة', credits: 'رصيد الذكاء',
+      lim: 'حدود الباقة', gen: 'توليد شهريًا', toolsn: 'أدوات شهريًا', projn: 'مشاريع',
+      renew: 'تجديد / ترقية', cancel: 'طلب إلغاء', profile: 'بياناتي', pays: 'آخر المدفوعات',
+      none: 'مفيش حاجة محفوظة لسه. ابدأ من الأدوات.', nopay: 'مفيش مدفوعات مسجلة.',
+      status: 'الحالة', pending: 'قيد المراجعة', paid: 'مقبول', failed: 'مرفوض', refunded: 'مسترد',
+      cancelNote: 'الإلغاء بالطلب: ابعت تذكرة من الدعم وبنوقف التجديد. مفيش خصم تلقائي ولا تجديد تلقائي.',
+      open: 'افتح', fail: 'تعذّر تحميل بيانات هذا القسم.', creditsUnit: 'رصيد'
+    },
+    en: {
+      mh: '📣 Marketing', msub: 'Ready marketing tools and everything you saved from them',
+      rh: '📄 My reports', rsub: 'Every result you saved from tools and studies',
+      sh: '⚙️ Account and subscription', plan: 'Plan', credits: 'AI credits',
+      lim: 'Plan limits', gen: 'generations / month', toolsn: 'tools / month', projn: 'projects',
+      renew: 'Renew / upgrade', cancel: 'Request cancellation', profile: 'My details', pays: 'Latest payments',
+      none: 'Nothing saved yet. Start from the tools.', nopay: 'No payments recorded.',
+      status: 'Status', pending: 'Under review', paid: 'Approved', failed: 'Rejected', refunded: 'Refunded',
+      cancelNote: 'Cancellation is by request: open a support ticket and renewals stop. There is no automatic charge.',
+      open: 'Open', fail: 'Could not load this section.', creditsUnit: 'credits'
+    }
+  };
+  var MT = ['marketing-plan', 'ad-copy', 'social-content', 'content-calendar'];
+  function X() { return T[L()]; }
+  function nameOf(code) {
+    try {
+      var cat = (typeof state !== 'undefined' && state.catalog) ? state.catalog.tools : [];
+      var t = (cat || []).find(function (x) { return x.code === code; });
+      if (t) return L() === 'en' ? (t.name_en || t.code) : (t.name_ar || t.code);
+    } catch (e) {}
+    return code;
+  }
+  function statCls(s) { return s === 'paid' ? 'var(--ok)' : (s === 'failed' ? 'var(--bad)' : 'var(--muted)'); }
+  function statusLabel(s) { var x = X(); return x[s] || s; }
+
+  async function render(box) {
+    var x = X(), saved = [], me = null, pays = [];
+    try { var r1 = await api('/saved-tools'); saved = (r1 && r1.items) || []; } catch (e) {}
+    try { me = await api('/auth/me'); } catch (e) {}
+    try { var r3 = await api('/billing/payments'); pays = (r3 && r3.payments) || []; } catch (e) {}
+
+    var mkt = saved.filter(function (s) { return MT.indexOf(s.tool_code) >= 0; });
+    var mktCards = MT.map(function (code) {
+      return '<div class="card"><h3>' + esc(nameOf(code)) + '</h3><a class="btn sm" href="#/tool/' + esc(code) + '">' + x.open + '</a></div>';
+    }).join('');
+
+    var mktSaved = mkt.slice(0, 5).map(function (s) {
+      return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)">' +
+        '<span>' + esc(s.title) + '</span><span class="muted" style="font-size:.72rem;margin-inline-start:auto">' + esc((s.created_at || '').slice(0, 10)) + '</span></div>';
+    }).join('');
+
+    var repSaved = saved.slice(0, 8).map(function (s) {
+      return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)">' +
+        '<span class="badge">' + esc(nameOf(s.tool_code)) + '</span><span>' + esc(s.title) + '</span>' +
+        '<span class="muted" style="font-size:.72rem;margin-inline-start:auto">' + esc((s.created_at || '').slice(0, 10)) + '</span></div>';
+    }).join('') || '<p class="muted">' + x.none + '</p>';
+
+    var payRows = pays.slice(0, 3).map(function (p) {
+      var nm = L() === 'en' ? (p.plan_name_en || '') : (p.plan_name_ar || '');
+      return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:.85rem">' +
+        '<span>' + esc(p.amount) + ' ' + esc(p.currency || '') + '</span><span class="muted">' + esc(nm) + '</span>' +
+        '<span style="margin-inline-start:auto;color:' + statCls(p.status) + '">' + esc(statusLabel(p.status)) + '</span></div>';
+    }).join('') || '<p class="muted">' + x.nopay + '</p>';
+
+    var plan = (me && me.plan) || {};
+    var planName = L() === 'en' ? (plan.name_en || plan.code || '—') : (plan.name_ar || plan.code || '—');
+
+    box.innerHTML =
+      '<h2 class="section-title">' + x.mh + '</h2>' +
+      '<p class="muted" style="margin:-6px 0 10px;font-size:.85rem">' + x.msub + '</p>' +
+      '<div class="grid cols4">' + mktCards + '</div>' +
+      (mktSaved ? '<div class="card" style="margin-top:10px">' + mktSaved + '</div>' : '') +
+
+      '<h2 class="section-title">' + x.rh + '</h2>' +
+      '<p class="muted" style="margin:-6px 0 10px;font-size:.85rem">' + x.rsub + '</p>' +
+      '<div class="card">' + repSaved + '</div>' +
+
+      '<h2 class="section-title">' + x.sh + '</h2>' +
+      '<div class="grid cols3">' +
+      '<div class="card dash-stat"><div class="num">' + esc(planName) + '</div><div class="muted">' + x.plan + '</div></div>' +
+      '<div class="card dash-stat"><div class="num">' + esc(me ? me.credits : '—') + '</div><div class="muted">' + x.credits + '</div></div>' +
+      '<div class="card dash-stat"><div class="num" style="font-size:.95rem">' + esc(plan.generations_limit != null ? plan.generations_limit : '—') + ' / ' + esc(plan.tools_limit != null ? plan.tools_limit : '—') + ' / ' + esc(plan.projects_limit != null ? plan.projects_limit : '—') + '</div><div class="muted">' + x.lim + ': ' + x.gen + ' / ' + x.toolsn + ' / ' + x.projn + '</div></div>' +
+      '</div>' +
+      '<div class="card" style="margin-top:10px"><div class="muted" style="font-size:.8rem;margin-bottom:4px">' + x.pays + '</div>' + payRows + '</div>' +
+      '<p class="muted" style="font-size:.8rem;margin:8px 0">' + x.cancelNote + '</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<a class="btn" href="#/pricing">' + x.renew + '</a>' +
+      '<a class="btn ghost" href="#/support">' + x.cancel + '</a>' +
+      '<a class="btn ghost" href="#/profile">' + x.profile + '</a>' +
+      '</div>';
+  }
+
+  function go() {
+    var app = document.getElementById('app'); if (!app) return;
+    if (!/^#\/dash/.test(location.hash)) { var old = document.getElementById('ws-more-box'); if (old) old.remove(); return; }
+    if (!app.querySelector('.toolbar')) return;
+    if (app.querySelector('#ws-more-box')) return;
+    var box = document.createElement('div'); box.id = 'ws-more-box';
+    app.appendChild(box);
+    render(box);
+  }
+  new MutationObserver(go).observe(document.getElementById('app'), { childList: true });
+  window.addEventListener('hashchange', function () { setTimeout(go, 160); });
   go();
 })();
