@@ -34,7 +34,7 @@
     if (typeof content === 'string') { try { content = JSON.parse(content); } catch (e) { content = {}; } }
     const secs = (content && content.sections) || [];
     const body = secs.length
-      ? secs.map((s, i) => `<div class="card" style="margin-top:12px"><h3>${i + 1}. ${esc(s.heading || '')}</h3><div style="white-space:pre-wrap;line-height:1.9">${esc(s.text || '')}</div></div>`).join('')
+      ? secs.map((s, i) => `<div class="card" style="margin-top:12px"><h3>${/^\s*\d/.test(String(s.heading || '')) ? '' : (i + 1) + '. '}${esc(s.heading || '')}</h3><div style="white-space:pre-wrap;line-height:1.9">${esc(s.text || '')}</div></div>`).join('')
       : `<div class="card" style="margin-top:12px"><p>${esc(L('المشروع محفوظ بدون أقسام.', 'This project was saved without sections.'))}</p></div>`;
     return `<div class="toolbar"><h2>${esc(p.title || '')}</h2><a class="btn ghost sm" href="#/projects">← ${esc(t('my_projects'))}</a></div>
       <div class="card"><p>${esc(String(p.idea || ''))}</p>
