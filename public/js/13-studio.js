@@ -36,6 +36,7 @@
           <button class="btn" onclick="MKT.save()">${esc(L('حفظ في المحفوظات', 'Save to archive'))}</button>
           <button class="btn ghost" onclick="MKT.exportDoc()">${esc(L('تصدير ملف', 'Export file'))}</button>
           <button class="btn ghost" onclick="MKT.printDoc()">${esc(L('طباعة / PDF', 'Print / PDF'))}</button>
+          <button class="btn ghost" onclick="MKT.exportWord()">${esc(L('تصدير Word', 'Word export'))}</button>
         </div>
         <div id="mkt-msg" style="margin-top:10px"></div>
       </div>`;
@@ -104,6 +105,7 @@
         <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn ghost" onclick="DOC.exportDoc()">${esc(L('تصدير ملف', 'Export file'))}</button>
           <button class="btn ghost" onclick="DOC.printDoc()">${esc(L('طباعة / PDF', 'Print / PDF'))}</button>
+          <button class="btn ghost" onclick="DOC.exportWord()">${esc(L('تصدير Word', 'Word export'))}</button>
         </div>
         <div id="doc-msg" style="margin-top:10px"></div>
       </div>`;
@@ -201,6 +203,18 @@
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
+  function doWord(d) {
+    const html = docHTML(d)
+      .replace('<html ', '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" ')
+      .replace('<head>', '<head><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]-->');
+    const blob = new Blob([html], { type: 'application/msword' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (d.title || 'edara-document').replace(/[^\w\u0600-\u06FF -]/g, '').slice(0, 60) + '.doc';
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+
   function doPrint(d) {
     const w = window.open('', '_blank');
     if (!w) return;
@@ -219,12 +233,14 @@
       } catch (e) { if (msg) msg.innerHTML = `<p class="muted" style="color:var(--bad)">${esc(errText(e))}</p>`; }
     },
     exportDoc: () => doExport(studioDoc()),
+    exportWord: () => doWord(studioDoc()),
     printDoc: () => doPrint(studioDoc()),
   };
   window.DOC = {
     build: docBuild,
     edit: (i, v) => { if (S.doc && S.doc.sections[i]) S.doc.sections[i].text = v; },
     exportDoc: () => doExport({ title: S.docTitle || 'EDARA', sections: (S.doc && S.doc.sections) || [] }),
+    exportWord: () => doWord({ title: S.docTitle || 'EDARA', sections: (S.doc && S.doc.sections) || [] }),
     printDoc: () => doPrint({ title: S.docTitle || 'EDARA', sections: (S.doc && S.doc.sections) || [] }),
   };
 
