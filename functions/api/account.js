@@ -111,8 +111,9 @@ export async function onRequestPost(context) {
     }
 
     if (action === 'cancel_subscription') {
-      const sub = await db.get(`SELECT id FROM subscriptions WHERE user_id=? AND status='active' ORDER BY id DESC LIMIT 1`, user.id);
+      const sub = await db.get(`SELECT s.id, s.plan_id, p.code plan_code, p.price_monthly FROM subscriptions s LEFT JOIN plans p ON p.id = s.plan_id WHERE s.user_id=? AND s.status='active' ORDER BY s.id DESC LIMIT 1`, user.id);
       if (!sub) return json({ error: 'no_active_subscription' }, 404);
+      if (!sub.price_monthly || sub.plan_code === 'free') return json({ error: 'free_plan_no_renewal' }, 400);
       await db.run(`UPDATE subscriptions SET status='canceled' WHERE id=?`, sub.id);
       await auth.audit(db, user.id, 'subscription_cancel', 'subscription', sub.id, 'user requested no renewal', context.request.headers.get('cf-connecting-ip') || '');
       return json({ ok: true, status: 'canceled' });
