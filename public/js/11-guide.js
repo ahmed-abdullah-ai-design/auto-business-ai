@@ -555,8 +555,8 @@
     en: { projects: 'Projects', tasks: 'Open tasks', goals: 'Goals', avg: 'Avg progress', net: 'Net profit', credits: 'Credits', none: '—' }
   };
   function money(v, cur) {
-    var n = Number(v || 0);
-    return (cur ? cur + ' ' : '') + n.toLocaleString(L() === 'en' ? 'en-US' : 'ar-EG', { maximumFractionDigits: 0 });
+    if (typeof fmtMoney === 'function') { try { return fmtMoney(v, cur); } catch (e) {} }
+    return Number(v || 0).toLocaleString('en', { maximumFractionDigits: 2 }) + (cur ? ' ' + cur : '');
   }
   async function render(box) {
     var x = T[L()], projects = [], tasks = [], goals = [], fin = null, me = null;
