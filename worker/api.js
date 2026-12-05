@@ -154,8 +154,8 @@ export async function handleApi(request, env) {
     if (exists) return json({ error: 'email_taken' }, 409);
     const userCount = (await db.get('SELECT COUNT(*) c FROM users')).c;
     const role = userCount === 0 ? 'admin' : 'user';
-    const info = await db.run('INSERT INTO users (email, password_hash, name, role, preferred_lang) VALUES (?,?,?,?,?)',
-      email, auth.hashPassword(password), String(name || '').slice(0, 100), role, lang === 'en' ? 'en' : 'ar');
+    const info = await db.run('INSERT INTO users (email, password_hash, name, role, preferred_lang, currency) VALUES (?,?,?,?,?,?)',
+      email, auth.hashPassword(password), String(name || '').slice(0, 100), role, lang === 'en' ? 'en' : 'ar', 'EGP');
     const uid = info.lastInsertRowid;
     const freePlan = await db.get(`SELECT id FROM plans WHERE code='free'`);
     await db.run('INSERT INTO subscriptions (user_id, plan_id, status, period) VALUES (?,?,?,?)', uid, freePlan.id, 'active', 'monthly');
@@ -922,4 +922,4 @@ export async function handleApi(request, env) {
   }
 
   return json({ error: 'not_found' }, 404);
-}
+        }
