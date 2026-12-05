@@ -44,6 +44,7 @@
           <button class="btn ghost" onclick="EAI.saveArchive()">${esc(L('حفظ في المحفوظات', 'Save to archive'))}</button>
           <button class="btn ghost" onclick="EAI.exportDoc()">${esc(L('تصدير ملف', 'Export file'))}</button>
           <button class="btn ghost" onclick="EAI.printDoc()">${esc(L('طباعة / PDF', 'Print / PDF'))}</button>
+          <button class="btn ghost" onclick="EAI.exportWord()">${esc(L('تصدير Word', 'Word export'))}</button>
         </div>
         <div id="build-msg" style="margin-top:10px"></div>
       </div>
@@ -187,6 +188,19 @@
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = (B.title || 'edara-project').replace(/[^\w\u0600-\u06FF -]/g, '').slice(0, 60) + '.html';
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+
+  function exportWord() {
+    const d = currentDoc();
+    const html = docHTML()
+      .replace('<html ', '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" ')
+      .replace('<head>', '<head><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View></w:WordDocument></xml><![endif]-->');
+    const blob = new Blob([html], { type: 'application/msword' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (d.title || 'edara-document').replace(/[^\w\u0600-\u06FF -]/g, '').slice(0, 60) + '.doc';
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
@@ -351,7 +365,7 @@
     return false;
   }
 
-  window.EAI = { build, save, saveArchive, exportDoc, printDoc, edit: (i, v) => { B.edits[i] = v; }, analyze, addTask, addGoal, forecast, price };
+  window.EAI = { build, save, saveArchive, exportDoc, printDoc, exportWord, edit: (i, v) => { B.edits[i] = v; }, analyze, addTask, addGoal, forecast, price };
 
   function aiStrip() {
     return `<h2 class="section-title">EDARA AI</h2><div class="grid cols3">
