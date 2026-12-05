@@ -1,7 +1,7 @@
 // EDARA | إدارة - site walkthrough video (Arabic). Restores the video block that used to be hidden.
 (function () {
-  var MP4 = '/media/edara-demo-95s-ar.mp4';
-  var POSTER = '/media/edara-demo-thumbnail-ar.png';
+  var MP4 = '/media/2-EDARA-demo-95s-ar.mp4';
+  var POSTER = '/media/1-EDARA-demo-thumbnail-ar.png';
   var T = {
     ar: {
       t: 'شاهد شرح الموقع كامل',
