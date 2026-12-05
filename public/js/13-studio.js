@@ -54,7 +54,7 @@
     </form>
     ${out}
     <h2 class="section-title">${esc(L('أدوات التسويق', 'Marketing tools'))}</h2>
-    <div class="grid cols3">${MARKETING_MODES.map(([code, ar, en]) => `<div class="card"><h3>${esc(L(ar, en))}</h3><a class="btn ghost sm" href="#/mode/${code}">${esc(L('افتح', 'Open'))}</a></div>`).join('')}</div>
+    <div class="grid cols3">${MARKETING_MODES.map(([code, ar, en]) => `<div class="card"><h3>${esc(L(ar, en))}</h3><a class="btn ghost sm" href="#/tool/${code}">${esc(L('افتح', 'Open'))}</a></div>`).join('')}</div>
     ${note(L('أدوات التسويق مولّدات مسودات. راجع كل نص قبل نشره، ومفيش أي أداة بتنشر أو ترسل نيابة عنك.', 'The marketing tools generate drafts. Review every text before publishing; nothing publishes or sends on your behalf.'))}`;
   }
 
@@ -66,7 +66,7 @@
     const msg = document.getElementById('mkt-msg2');
     if (msg) msg.innerHTML = `<p class="muted">${esc(L('جارٍ البناء...', 'Building...'))}</p>`;
     try {
-      const res = await api('/generate/mode/marketing-plan', { body: { input: { audience: audience || product, channel }, lang: state.lang === 'en' ? 'en' : 'ar' } });
+      const res = await api('/generate/tool/marketing-plan', { body: { input: { audience: audience || product, channel }, lang: state.lang === 'en' ? 'en' : 'ar' } });
       if (!res || !res.result) throw new Error((res && (res.error || res.detail)) || 'failed');
       const r = res.result;
       const extra = [
@@ -89,10 +89,10 @@
   const DOC_TYPES = [
     ['performance', 'تقرير أداء', 'Performance report', 'data'],
     ['admin', 'تقرير إداري', 'Management report', 'data'],
-    ['business-plan', 'خطة عمل', 'Business plan', 'mode:business-plan'],
-    ['feasibility', 'دراسة جدوى أولية', 'Preliminary feasibility', 'mode:feasibility-study'],
-    ['marketing', 'خطة تسويقية', 'Marketing plan', 'mode:marketing-plan'],
-    ['proposal', 'عرض تجاري', 'Commercial proposal', 'mode:business-proposal'],
+    ['business-plan', 'خطة عمل', 'Business plan', 'tool:business-plan'],
+    ['feasibility', 'دراسة جدوى أولية', 'Preliminary feasibility', 'tool:feasibility-study'],
+    ['marketing', 'خطة تسويقية', 'Marketing plan', 'tool:marketing-plan'],
+    ['proposal', 'عرض تجاري', 'Commercial proposal', 'tool:business-proposal'],
   ];
 
   function pageDocGen() {
@@ -167,7 +167,7 @@
         const code = meta[3].split(':')[1];
         const fb = (a, b, c) => a || b || c;
         const input = { idea: fb(subject, title, 'مشروع'), audience: fb(notes, subject, 'جمهور عام'), market: (state.user && state.user.city) || '', client: fb(author, title, 'عميل'), need: fb(subject, title, 'الاحتياج'), scope: notes || '', timeline: period || '', cost: '' };
-        const res = await api('/generate/mode/' + code, { body: { input, lang: state.lang === 'en' ? 'en' : 'ar' } });
+        const res = await api('/generate/tool/' + code, { body: { input, lang: state.lang === 'en' ? 'en' : 'ar' } });
         if (!res || !res.result) throw new Error((res && (res.error || res.detail)) || 'failed');
         engine = res.result.engine || 'local';
         sections = [{ heading: L('بيانات المستند', 'Document details'), text: L('العنوان: ', 'Title: ') + (title || res.result.title || '') + '\n' + L('الفترة: ', 'Period: ') + (period || '—') + '\n' + L('مُعد المستند: ', 'Prepared by: ') + (author || '—') }].concat((res.result.sections || []).map((s) => ({ heading: s.heading, text: s.text || (s.points || []).join('\n') || '' })));
