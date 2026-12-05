@@ -24,33 +24,34 @@
 <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
+<a class="skip" href="#app">تخطَّ إلى المحتوى</a>
 <header id="topbar">
   <a class="brand" href="#/" aria-label="EDARA | إدارة"><img src="/brand/1-icon.svg" alt="" width="34" height="34"><span class="bn"><b>EDARA</b><i></i><b class="bar">إدارة</b></span></a>
-  <nav id="nav"></nav>
+  <nav id="nav" aria-label="التنقل الرئيسي"></nav>
   <div class="top-actions">
-    <button id="lang-toggle" class="btn ghost sm">EN</button>
+    <button id="lang-toggle" class="btn ghost sm" aria-label="تغيير لغة الموقع">EN</button>
     <span id="auth-area"></span>
   </div>
 </header>
-<main id="app"></main>
+<main id="app" tabindex="-1"></main>
 <footer id="footer">
   <div><b>EDARA | إدارة</b> — <span data-i18n="tagline"></span></div>
   <div class="muted" id="engine-note"></div>
   <div style="margin-top:10px;display:flex;gap:16px;flex-wrap:wrap;justify-content:center;font-size:.85rem">
     <a href="/tools" style="color:inherit">الأدوات المجانية</a>
-    <a href="/services" style="color:inherit">الخدمات</a>
     <a href="/#/pricing" style="color:inherit">الأسعار</a>
     <a href="/#/account" style="color:inherit">الاشتراك</a>
     <a href="/privacy" style="color:inherit">الخصوصية</a>
     <a href="/terms" style="color:inherit">الشروط</a>
   </div>
 </footer>
-<script src="/js/app.js"></script><script src="/js/views.js"></script>
+<script src="/js/app.js" defer></script><script src="/js/views.js" defer></script>
+  
+<script src="/js/11-guide.js" defer></script>
+<script src="/js/12-edara-ai.js" defer></script>
+<script src="/js/13-studio.js" defer></script>
+<script src="/js/14-account.js" defer></script>
+<script src="/js/15-project-view.js" defer></script>
+<script src="/js/16-video.js" defer></script>
 </body>
 </html>
-<script src="/js/11-guide.js"></script>
-<script src="/js/12-edara-ai.js"></script>
-<script src="/js/13-studio.js"></script>
-<script src="/js/14-account.js"></script>
-<script src="/js/15-project-view.js"></script>
-<script src="/js/16-video.js"></script>
