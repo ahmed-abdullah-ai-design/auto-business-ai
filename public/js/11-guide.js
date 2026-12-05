@@ -71,7 +71,7 @@
     const x = X[L()];
     if (r === 'finance' && !app.querySelector('#cur-pick') && typeof state !== 'undefined' && state.user) {
       const tb = app.querySelector('h2'); if (!tb) return;
-      const cur = state.user.currency || 'USD';
+      const cur = state.user.currency || 'EGP';
       const list = ['EGP', 'SAR', 'AED', 'KWD', 'USD', 'EUR'];
       if (!list.includes(cur)) list.push(cur);
       const d = document.createElement('div'); d.id = 'cur-pick'; d.style.cssText = 'margin:8px 0 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
@@ -593,6 +593,88 @@
     var box = document.createElement('div'); box.id = 'ws-sum-box';
     var first = app.firstElementChild;
     if (first) app.insertBefore(box, first); else app.appendChild(box);
+    render(box);
+  }
+  new MutationObserver(go).observe(document.getElementById('app'), { childList: true });
+  window.addEventListener('hashchange', function () { setTimeout(go, 160); });
+  go();
+})();
+
+// ===== EDARA AI: Financial Assistant additions on the finance page =====
+(function () {
+  function L() { return (typeof state !== 'undefined' && state.lang === 'en') ? 'en' : 'ar'; }
+  var T = {
+    ar: {
+      h: '🧮 المساعد المالي', sub: 'نقطة التعادل والهامش — أرقام تقديرية على أساس اللي بتكتبه، مش ضمان.',
+      price: 'سعر البيع للوحدة', varCost: 'التكلفة المتغيرة للوحدة', fixed: 'التكاليف الثابتة شهريًا', qty: 'عدد الوحدات المتوقع',
+      contrib: 'هامش المساهمة للوحدة', beUnits: 'نقطة التعادل (وحدات)', beRev: 'نقطة التعادل (قيمة)', profit: 'الربح المتوقع',
+      margin: 'هامش صافي الربح', warn: 'سعر البيع لازم يكون أكبر من التكلفة المتغيرة عشان في نقطة تعادل.',
+      empty: 'اكتب الأرقام فوق وهنحسبها لك على طول.', est: 'تقديري', month: 'على كل الإيرادات المسجلة'
+    },
+    en: {
+      h: '🧮 Financial assistant', sub: 'Break-even and margin — estimates based on what you type, not a guarantee.',
+      price: 'Selling price per unit', varCost: 'Variable cost per unit', fixed: 'Fixed costs per month', qty: 'Expected units',
+      contrib: 'Contribution per unit', beUnits: 'Break-even (units)', beRev: 'Break-even (value)', profit: 'Expected profit',
+      margin: 'Net profit margin', warn: 'Selling price must be above variable cost for a break-even point to exist.',
+      empty: 'Fill the numbers above and we calculate it instantly.', est: 'estimate', month: 'over all recorded revenue'
+    }
+  };
+  function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
+  function fmt(n) { return Number(n || 0).toLocaleString('en', { maximumFractionDigits: 2 }); }
+  function money(n, cur) { return (typeof fmtMoney === 'function') ? fmtMoney(n, cur) : fmt(n) + ' ' + (cur || ''); }
+
+  async function render(box) {
+    var x = T[L()];
+    var cur = (typeof state !== 'undefined' && state.user && state.user.currency) || '';
+    var fin = null;
+    try { fin = await api('/finance'); } catch (e) {}
+    var tl = (fin && fin.totals) || { revenue: 0, expenses: 0, net: 0 };
+    var margin = tl.revenue > 0 ? (tl.net / tl.revenue) * 100 : null;
+
+    box.innerHTML =
+      '<h2 class="section-title">' + x.h + '</h2>' +
+      '<p class="muted" style="margin:-6px 0 10px;font-size:.85rem">' + x.sub + '</p>' +
+      '<div class="card" style="margin-bottom:12px"><div class="muted" style="font-size:.8rem">' + x.margin + ' (' + x.month + ')</div>' +
+      '<div class="num" style="font-size:1.6rem;font-weight:800;color:var(--gold,#d4af37)">' + (margin == null ? '—' : fmt(margin) + '%') + '</div></div>' +
+      '<div class="card"><div class="grid cols4" style="gap:10px">' +
+      '<div><label>' + x.price + '</label><input id="fa-price" type="number" min="0" step="0.01" style="width:100%"></div>' +
+      '<div><label>' + x.varCost + '</label><input id="fa-varcost" type="number" min="0" step="0.01" style="width:100%"></div>' +
+      '<div><label>' + x.fixed + '</label><input id="fa-fixed" type="number" min="0" step="0.01" style="width:100%"></div>' +
+      '<div><label>' + x.qty + '</label><input id="fa-qty" type="number" min="0" step="1" style="width:100%"></div>' +
+      '</div><div id="fa-out" class="grid cols4" style="margin-top:12px"></div></div>';
+
+    function cell(label, val, color) {
+      return '<div class="card dash-stat"><div class="num"' + (color ? ' style="color:' + color + '"' : '') + '>' + val + '</div><div class="muted">' + label + '</div></div>';
+    }
+    function calc() {
+      var p = num(box.querySelector('#fa-price').value),
+          v = num(box.querySelector('#fa-varcost').value),
+          f = num(box.querySelector('#fa-fixed').value),
+          q = num(box.querySelector('#fa-qty').value),
+          out = box.querySelector('#fa-out');
+      if (!p && !v && !f) { out.innerHTML = '<p class="muted" style="grid-column:1/-1">' + x.empty + '</p>'; return; }
+      var contrib = p - v;
+      if (contrib <= 0) { out.innerHTML = '<div class="msg error" style="grid-column:1/-1">' + x.warn + '</div>'; return; }
+      var beUnits = f / contrib, beRev = beUnits * p, profit = q * contrib - f;
+      out.innerHTML =
+        cell(x.contrib, money(contrib, cur)) +
+        cell(x.beUnits, fmt(Math.ceil(beUnits))) +
+        cell(x.beRev, money(beRev, cur)) +
+        cell(x.profit, money(profit, cur), profit >= 0 ? 'var(--ok)' : 'var(--bad)');
+    }
+    ['#fa-price', '#fa-varcost', '#fa-fixed', '#fa-qty'].forEach(function (s) { box.querySelector(s).addEventListener('input', calc); });
+    calc();
+  }
+
+  function go() {
+    var app = document.getElementById('app'); if (!app) return;
+    var old = document.getElementById('fa-box');
+    if (!/^#\/finance/.test(location.hash)) { if (old) old.remove(); return; }
+    if (!app.querySelector('.toolbar')) return;
+    if (old) return;
+    var box = document.createElement('div'); box.id = 'fa-box';
+    var form = app.querySelector('#finance-form');
+    if (form && form.parentNode) form.parentNode.insertBefore(box, form); else app.appendChild(box);
     render(box);
   }
   new MutationObserver(go).observe(document.getElementById('app'), { childList: true });
