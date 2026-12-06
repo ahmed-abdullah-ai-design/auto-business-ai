@@ -449,7 +449,7 @@
     table.fin { page-break-inside: auto; font-size: 8.4pt; }
     table.fin th, table.fin td { padding: 3.5px 4px; }
     table.fin tr { page-break-inside: avoid; }
-    .sheet.cover { min-height: 235mm; display: flex; flex-direction: column; justify-content: center; padding: 0; }
+    .sheet.cover { min-height: 258mm; display: flex; flex-direction: column; justify-content: center; padding: 0; }
     .sheet .chart { page-break-inside: avoid; }
     svg.chart { max-height: 78mm; }
     @page { size: A4; margin: 14mm; }
