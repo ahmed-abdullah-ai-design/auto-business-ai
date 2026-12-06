@@ -44,11 +44,11 @@ function withPlain(messages) {
   return out;
 }
 
-async function callProvider(p, messages, maxTokens) {
+async function callProvider(p, messages, maxTokens, timeoutMs = 45000) {
   const body = { model: p.model, messages, max_tokens: Math.max(maxTokens * 4, 4096), temperature: 0.7 };
   if (p.reasoning) body.reasoning_effort = p.reasoning;
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 45000);
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
     const res = await fetch(`${p.baseUrl.replace(/\/$/, '')}/chat/completions`, {
       method: 'POST', signal: ctl.signal,
@@ -65,6 +65,24 @@ async function callProvider(p, messages, maxTokens) {
     if (!content) throw new Error(`${p.name} empty reply`);
     return content;
   } finally { clearTimeout(timer); }
+}
+
+// Cheap provider reachability probe: one tiny completion on the first two providers.
+// Returns {ok, model, error} and never throws, so callers can tell the user up front.
+export async function health(db, env, { timeoutMs = 8000 } = {}) {
+  let cfg;
+  try { cfg = await aiConfig(db, env); } catch (e) { return { ok: false, model: '', error: 'config_error' }; }
+  const list = (cfg && cfg.providers) || [];
+  if (!list.length) return { ok: false, model: '', error: 'not_configured' };
+  const errors = [];
+  for (const p of list.slice(0, 2)) {
+    const t0 = Date.now();
+    try {
+      const out = await callProvider(p, [{ role: 'user', content: 'ping' }], 4, timeoutMs);
+      if (out) return { ok: true, model: p.name, ms: Date.now() - t0 };
+    } catch (e) { errors.push(e.message); }
+  }
+  return { ok: false, model: '', error: errors.join(' | ').slice(0, 180) };
 }
 
 export async function chat(cfg, messages, { maxTokens = 2000, plain = true } = {}) {

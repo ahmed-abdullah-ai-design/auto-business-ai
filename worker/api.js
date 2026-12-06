@@ -891,6 +891,24 @@ export async function handleApi(request, env) {
       return !!un;
     };
     const reportPrice = async () => Number(await auth.getSetting(db, 'report_price_egp', '149')) || 149;
+    // Cached provider reachability. ok=true is remembered for 5 minutes; failures are re-probed
+    // on every call so the banner clears as soon as the provider is back.
+    const aiHealth = async (maxAgeMs = 300000) => {
+      if (!(await aiw.aiEnabled(db, env))) return { enabled: false, ok: false, error: 'not_configured' };
+      try {
+        const prev = parseJson(await auth.getSetting(db, 'ai_health', ''), null);
+        if (prev && prev.ok && Date.now() - Number(prev.at || 0) < maxAgeMs) return { enabled: true, ok: true, model: prev.model || '', cached: true, checked_at: Number(prev.at) };
+      } catch (e) {}
+      let r;
+      try { r = await aiw.health(db, env); } catch (e) { r = { ok: false, error: String(e.message || e).slice(0, 160) }; }
+      try { await auth.setSetting(db, 'ai_health', JSON.stringify({ at: Date.now(), ok: !!r.ok, model: r.model || '', error: r.error || '' })); } catch (e) {}
+      return { enabled: true, ok: !!r.ok, model: r.model || '', error: r.error || '', checked_at: Date.now() };
+    };
+
+    if (path === '/api/copilot/health' && method === 'GET') {
+      const h = await aiHealth();
+      return json({ ai_enabled: h.enabled, ok: h.ok, model: h.model || '', error: h.ok ? '' : (h.error || ''), checked_at: h.checked_at || null });
+    }
 
     if (path === '/api/copilot/study' && method === 'POST') {
       if (!user) return json({ error: 'auth_required' }, 401);
@@ -904,27 +922,69 @@ export async function handleApi(request, env) {
         const used = (await db.get(`SELECT COUNT(*) c FROM ai_usage WHERE user_id=? AND action='copilot' AND date(created_at)=date('now')`, user.id)).c;
         if (used >= plan.generations_limit) return json({ error: 'limit_reached', plan: plan.code, limit: plan.generations_limit }, 402);
       }
-      if (!(await spendCredit(db, user.id, 'copilot'))) return json({ error: 'no_credits' }, 402);
       const model = copilot.computeModel(input);
-      let aiMap = {}, engine = 'local', aiError = '';
-      if (body.ai !== false && (await aiw.aiEnabled(db, env))) {
+      // Health check first: if the provider is down we never take a credit and never pass the
+      // framework version off as the AI report.
+      const health = body.ai === false ? { enabled: false, ok: false, error: 'disabled' } : await aiHealth();
+      let aiMap = {}, engine = 'framework', aiError = '', charged = false;
+      if (health.ok) {
+        if (!(await spendCredit(db, user.id, 'copilot'))) return json({ error: 'no_credits' }, 402);
+        charged = true;
         try {
           const cfg = await aiw.aiConfig(db, env);
           // single attempt: the provider already retries its own models, and a second 45s wait
-          // would leave the user staring at a spinner before getting the local framework anyway
+          // would leave the user staring at a spinner before getting the framework anyway
           const text = await aiw.chat(cfg, copilot.aiPrompt(input, model, lang), { maxTokens: 2400 });
           if (!text) throw new Error('ai_empty');
           aiMap = copilot.parseAiSections(text);
           if (Object.keys(aiMap).length) engine = 'ai';
+          else aiError = 'ai_no_sections';
         } catch (e) { aiError = String(e.message || e).slice(0, 180); }
+        if (engine !== 'ai') {
+          // provider failed mid-request: give the credit back, the study stays a free framework copy
+          await auth.addCredits(db, user.id, 1, 'refund:copilot_framework');
+          charged = false;
+        }
+      } else {
+        aiError = health.error || 'provider_unavailable';
       }
       const sections = copilot.buildSections(input, model, lang, aiMap);
       const title = (lang === 'ar' ? 'دراسة: ' : 'Study: ') + input.idea.slice(0, 90);
       const info = await db.run('INSERT INTO copilot_studies (user_id,title,idea,currency,city,lang,inputs,model,sections,engine,ai_error) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
         user.id, title, input.idea, input.currency, input.city, lang, JSON.stringify(input), JSON.stringify(model), JSON.stringify(sections), engine, aiError || null);
-      await db.run(`INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,?,1)`, user.id, 'copilot', 'copilot');
+      if (engine === 'ai') await db.run(`INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,?,1)`, user.id, 'copilot', 'copilot');
       const study = await loadStudy(info.lastInsertRowid, user.id);
-      return json({ ok: true, study, remaining_credits: await auth.creditBalance(db, user.id) });
+      return json({ ok: true, study, engine, charged, ai_available: health.ok, remaining_credits: await auth.creditBalance(db, user.id) });
+    }
+
+    const regenMatch = path.match(/^\/api\/copilot\/study\/(\d+)\/regenerate$/);
+    if (regenMatch && method === 'POST') {
+      if (!user) return json({ error: 'auth_required' }, 401);
+      const study = await loadStudy(Number(regenMatch[1]), user.id);
+      if (!study) return json({ error: 'not_found' }, 404);
+      if (study.engine === 'ai') return json({ ok: true, already: true, study });
+      if (auth.rateLimited(`cprg:${study.id}`, 3600000, 3)) return json({ error: 'rate_limited' }, 429);
+      const health = await aiHealth();
+      if (!health.ok) return json({ error: 'provider_unavailable', detail: health.error || '' }, 503);
+      const lang = study.lang === 'en' ? 'en' : 'ar';
+      const input = copilot.normalizeInput(study.inputs || {});
+      const model = copilot.computeModel(input);
+      let aiMap = {};
+      try {
+        const cfg = await aiw.aiConfig(db, env);
+        const text = await aiw.chat(cfg, copilot.aiPrompt(input, model, lang), { maxTokens: 2400 });
+        aiMap = copilot.parseAiSections(text || '');
+      } catch (e) {
+        return json({ error: 'provider_unavailable', detail: String(e.message || e).slice(0, 160) }, 503);
+      }
+      if (!Object.keys(aiMap).length) return json({ error: 'provider_unavailable', detail: 'empty' }, 503);
+      const sections = copilot.buildSections(input, model, lang, aiMap);
+      // free re-generation: the framework copy was delivered without taking a credit
+      await db.run(`UPDATE copilot_studies SET sections=?, engine='ai', ai_error=NULL, updated_at=datetime('now') WHERE id=? AND user_id=?`,
+        JSON.stringify(sections), study.id, user.id);
+      await db.run(`INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,?,0)`, user.id, 'copilot_regen', 'copilot');
+      const fresh = await loadStudy(study.id, user.id);
+      return json({ ok: true, study: fresh, engine: 'ai', remaining_credits: await auth.creditBalance(db, user.id) });
     }
 
     if (path === '/api/copilot/studies' && method === 'GET') {
@@ -1022,12 +1082,13 @@ export async function handleApi(request, env) {
       const price = await reportPrice();
       if (!entitled) {
         // the server only sends what the free preview contains; the rest never leaves the database
-        return json({ entitled: false, one_off: { amount: price, currency: 'EGP' },
+        return json({ entitled: false, one_off: { amount: price, currency: 'EGP' }, framework: study.engine !== 'ai', can_regenerate: false,
           study: { id: study.id, title: study.title, idea: study.idea, currency: study.currency, engine: study.engine, created_at: study.created_at,
             inputs: study.inputs, model: { currency: study.model.currency, year1: study.model.year1, breakeven: study.model.breakeven, startupTotal: study.model.startupTotal, fixedTotal: study.model.fixedTotal, marginPct: study.model.marginPct, warnings: study.model.warnings },
             sections: (study.sections || []).slice(0, 2) } });
       }
-      return json({ entitled: true, one_off: { amount: price, currency: 'EGP' }, study });
+      return json({ entitled: true, one_off: { amount: price, currency: 'EGP' },
+        framework: study.engine !== 'ai', can_regenerate: study.engine !== 'ai', study });
     }
 
     const unlockMatch = path.match(/^\/api\/copilot\/report\/(\d+)\/unlock$/);

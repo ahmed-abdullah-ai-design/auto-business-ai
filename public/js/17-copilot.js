@@ -23,6 +23,7 @@
     if (s.indexOf('idea_required') !== -1) return L('اكتب فكرة المشروع الأول.', 'Write the business idea first.');
     if (s.indexOf('auth_required') !== -1) return L('سجّل دخولك الأول.', 'Please log in first.');
     if (s.indexOf('too_many_pending') !== -1) return L('عندك طلبات دفع قيد المراجعة. استنى تأكيدها.', 'You already have payments pending review.');
+    if (s.indexOf('provider_unavailable') !== -1) return L('مزود التحليل الذكي لسه غير متاح. جرّب تاني بعد شوية.', 'The AI provider is still unavailable. Try again shortly.');
     return L('تعذر إتمام الطلب: ', 'Request failed: ') + s.slice(0, 140);
   }
 
@@ -126,6 +127,40 @@
       <input name="${name}" type="${o.type || 'text'}" ${o.value != null ? `value="${esc(o.value)}"` : ''} ${o.step ? `step="${o.step}"` : ''} ${o.min != null ? `min="${o.min}"` : ''} placeholder="${esc(o.ph || '')}">`;
   }
 
+  // ---------- provider health ----------
+  let HEALTH = null, HEALTH_AT = 0;
+  async function loadHealth(force) {
+    if (!force && HEALTH && Date.now() - HEALTH_AT < 120000) return HEALTH;
+    try { HEALTH = await api('/copilot/health'); } catch (e) { HEALTH = { ok: false, ai_enabled: false }; }
+    HEALTH_AT = Date.now();
+    return HEALTH;
+  }
+  function paintHealth() {
+    const el = document.getElementById('cp-health');
+    if (!el || !HEALTH) return;
+    if (HEALTH.ok) {
+      el.innerHTML = `<p class="muted" style="font-size:.8rem">${esc(L('التحليل الذكي شغال: الدراسة هتطلع بتحليل مكتوب لكل قسم فوق الأرقام المحسوبة.', 'AI analysis is up: the study will include written analysis for every section on top of the computed figures.'))}</p>`;
+    } else if (!HEALTH.ai_enabled) {
+      el.innerHTML = `<div class="card warn" style="border-color:#8a6a1f;margin:10px 0"><b>${esc(L('التحليل الذكي غير مُفعّل على المنصة بعد.', 'AI analysis is not enabled on the platform yet.'))}</b>
+        <p style="margin:6px 0 0">${esc(L('الدراسة هتطلع نسخة إطار عمل عملية، والأقسام المالية محسوبة بالكامل. النسخة دي مجانية ومش بتخصم كريدت.', 'The study will be a working framework version, with the financial sections fully computed. This version is free and takes no credit.'))}</p></div>`;
+    } else {
+      el.innerHTML = `<div class="card warn" style="border-color:#8a6a1f;margin:10px 0"><b>${esc(L('مزود التحليل الذكي غير متاح حاليًا.', 'The AI provider is unavailable right now.'))}</b>
+        <p style="margin:6px 0 0">${esc(L('لو بنيت الدراسة الآن هتطلع «نسخة إطار عمل»: كل قسم فيه خطوات وقوالب وأرقام تحسبها بنفسك، والأقسام المالية محسوبة بالكامل. النسخة دي مجانية — مفيش خصم كريدت — وتقدر تعيد توليد التحليل مجانًا أول ما المزود يرجع.', 'If you build now the study comes out as a working framework version: every section has steps, templates and figures you fill in, and the financial sections are fully computed. It is free, no credit is taken, and you can regenerate the analysis free once the provider is back.'))}</p></div>`;
+    }
+  }
+  async function regen() {
+    if (!S.study) return;
+    msg('cp-regen', esc(L('جارٍ إعادة توليد التحليل... قد يستغرق لحد دقيقة.', 'Regenerating the analysis... this can take up to a minute.')));
+    try {
+      const res = await api('/copilot/study/' + S.study.id + '/regenerate', { body: {} });
+      if (!res || !res.study) throw new Error('failed');
+      S.study = res.study;
+      if (S.report && S.report.study && S.report.study.id === S.study.id) S.report.study = res.study;
+      HEALTH = null;
+      render();
+    } catch (e) { msg('cp-regen', esc(errText(e)), 'var(--bad)'); }
+  }
+
   function pageCopilot() {
     const u = state.user;
     if (!u) return `<div class="card"><h2>${esc(L('سجّل دخولك الأول', 'Log in first'))}</h2><a class="btn" href="#/login">${esc(L('دخول', 'Log in'))}</a></div>`;
@@ -163,9 +198,10 @@
       <div class="grid cols2">
         ${STARTUP_ROWS.map((r) => `<div>${field('su_' + r[0], state.lang === 'en' ? r[2] : r[1], { type: 'number', step: 'any', min: 0 })}</div>`).join('')}
       </div>
+      <div id="cp-health"></div>
       <div id="cp-msg"></div>
       <button class="btn" type="submit" style="margin-top:16px">${esc(L('ابنِ الدراسة', 'Build the study'))}</button>
-      <span class="muted" style="font-size:.8rem;margin-inline-start:10px">${esc(L('البناء يستهلك كريدت واحد.', 'A build costs one credit.'))}</span>
+      <span class="muted" style="font-size:.8rem;margin-inline-start:10px">${esc(L('كريدت واحد عند تشغيل التحليل الذكي. نسخة إطار العمل مجانية ومفيش كريدت بتتخصم لو المزود وقع.', 'One credit when the AI analysis runs. The framework version is free and no credit is taken if the provider is down.'))}</span>
     </form>
     <p class="muted" style="font-size:.8rem;margin-top:12px">${esc(L('كل الأرقام في الدراسة تقديرات مبنية على مدخلاتك، وليست وعدًا بأرباح. أي رقم سوقي لازم تجيبه من مصدر بنفسك.', 'Every figure in the study is an estimate built on your inputs, not a promise of profit. Any market figure has to come from your own source.'))}</p>`;
   }
@@ -231,12 +267,17 @@
     <div class="toolbar">
       <h2 style="margin:0">${esc(s.title || '')}</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <span class="badge">${s.engine === 'ai' ? esc(L('ذكاء اصطناعي + نموذج مالي', 'AI + financial model')) : esc(L('نموذج مالي (محرك محلي)', 'Financial model (local engine)'))}</span>
+        <span class="badge${s.engine === 'ai' ? '' : ' gold'}">${s.engine === 'ai' ? esc(L('ذكاء اصطناعي + نموذج مالي', 'AI + financial model')) : esc(L('نسخة إطار عمل + نموذج مالي', 'Framework version + financial model'))}</span>
         <a class="btn ghost sm" href="#/studies">${esc(L('دراساتي', 'My studies'))}</a>
         <button class="btn ghost sm" onclick="CP.newStudy()">${esc(L('دراسة جديدة', 'New study'))}</button>
       </div>
     </div>
-    ${s.ai_error ? `<p class="muted" style="font-size:.8rem;color:var(--bad)">${esc(L('تحليل الذكاء الاصطناعي لم يكتمل هذه المرة؛ الأقسام النوعية معروضة كإطار عمل. ', 'The AI pass did not complete this time; qualitative sections are shown as a framework. ') + String(s.ai_error).slice(0, 80))}</p>` : ''}
+    ${s.engine === 'ai' ? '' : `<div class="card warn" style="border-color:#8a6a1f;margin:10px 0">
+      <b>${esc(L('نسخة إطار عمل — التحليل الذكي غير مشمول في النسخة دي.', 'Framework version — the AI analysis is not part of this copy.'))}</b>
+      <p style="margin:6px 0 6px">${esc(L('كل قسم كيفي فيه خطوات وقوالب وأرقام تحسبها بنفسك، والأقسام المالية (4 إلى 7) محسوبة بالكامل من أرقامك. النسخة دي مجانية ومفيش كريدت اتخصم عليها، وتقدر تعيد توليد التحليل مجانًا أول ما المزود يرجع.', 'Every qualitative section carries steps, templates and figures for you to fill in, and the financial sections (4 to 7) are fully computed from your numbers. This copy is free, no credit was taken, and you can regenerate the analysis free once the provider is back.'))}</p>
+      <button class="btn sm" onclick="CP.regen()">${esc(L('إعادة توليد التحليل (مجانًا)', 'Regenerate the analysis (free)'))}</button>
+      <div id="cp-regen" class="muted" style="font-size:.8rem;margin-top:8px"></div>
+    </div>`}
     ${kpis(model, c)}
     ${warningsHTML(model)}
     ${assumptionsPanel(s)}
@@ -361,7 +402,7 @@
         <td>${r.year1_revenue == null ? '—' : m(r.year1_revenue, r.currency)}</td>
         <td>${r.year1_net == null ? '—' : m(r.year1_net, r.currency)}</td>
         <td>${r.breakeven_units == null ? '—' : Number(r.breakeven_units).toLocaleString('en')}</td>
-        <td>${r.engine === 'ai' ? 'AI' : '—'}</td>
+        <td>${r.engine === 'ai' ? 'AI' : esc(L('إطار عمل', 'Framework'))}</td>
         <td><a class="btn ghost sm" href="#/report/${r.id}">${esc(L('تقرير', 'Report'))}</a></td>
       </tr>`).join('')}
       </tbody></table></div>
@@ -490,6 +531,7 @@
         ${esc(L('السوق: ', 'Market: '))}${esc([(s.inputs || {}).city, (s.inputs || {}).market].filter(Boolean).join(' / ') || '—')}<br>
         ${esc(L('تاريخ التقرير: ', 'Report date: '))}${esc(today)}
       </div>
+      ${S.report && S.report.framework ? `<p class="muted" style="margin-top:22px;color:#8a6a1f">${esc(L('نسخة إطار عمل: التحليل الذكي غير مشمول — الأقسام المالية محسوبة بالكامل.', 'Framework version: AI analysis not included — the financial sections are fully computed.'))}</p>` : ''}
       ${S.entitled ? '' : `<p class="muted" style="margin-top:26px;color:#b7791f">${esc(L('نسخة معاينة — التقرير الكامل بعد تأكيد الدفع.', 'Preview copy — the full report unlocks after payment is confirmed.'))}</p>`}
     </section>`;
 
@@ -521,7 +563,14 @@
       <div id="cp-buy"></div>
     </div>`;
 
-    return `${paywall}
+    const fw = S.report && S.report.framework
+      ? `<div class="card warn no-print" style="border-color:#8a6a1f;margin-bottom:14px">
+          <b>${esc(L('التقرير ده نسخة إطار عمل.', 'This report is a framework version.'))}</b>
+          <p style="margin:6px 0">${esc(L('مزود التحليل الذكي لم يكن متاحًا وقت البناء، فالأقسام الكيفية مكتوبة كخطوات وقوالب تنفذها بنفسك، والأرقام المالية محسوبة بالكامل. مفيش كريدت اتخصم على النسخة دي.', 'The AI provider was unavailable at build time, so the qualitative sections are written as steps and templates you run yourself, and every financial figure is computed. No credit was taken for this copy.'))}</p>
+          ${S.report.can_regenerate ? `<button class="btn sm" onclick="CP.regen()">${esc(L('إعادة توليد التحليل (مجانًا) وتحديث التقرير', 'Regenerate the analysis (free) and update the report'))}</button><div id="cp-regen" class="muted" style="font-size:.8rem;margin-top:8px"></div>` : ''}
+        </div>`
+      : '';
+    return `${fw}${paywall}
     <div class="toolbar no-print" style="margin-bottom:12px">
       <h2 style="margin:0">${esc(L('التقرير', 'Report'))}</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -548,7 +597,7 @@
   }
 
   // ---------- wiring ----------
-  window.CP = { build, recalc, recalcSoon, save, toProject, del, open: openStudy, compare, toggleEdit, applyEdit, buyReport, backToStudy, newStudy: () => { S.study = null; render(); }, state: S };
+  window.CP = { build, recalc, recalcSoon, save, toProject, del, open: openStudy, compare, toggleEdit, applyEdit, buyReport, backToStudy, regen, health: () => loadHealth(true), newStudy: () => { S.study = null; render(); }, state: S };
 
   routes['copilot'] = () => pageCopilot();
   routes['studies'] = () => pageStudies();
@@ -589,6 +638,9 @@
         try {
           const r = (location.hash.replace('#/', '').split('/')[0]) || 'home';
           injectReportCss(r === 'report');
+          if (r === 'copilot' && !S.study && document.getElementById('cp-health')) {
+            loadHealth().then(paintHealth);
+          }
         } catch (e) {}
         return out;
       };
