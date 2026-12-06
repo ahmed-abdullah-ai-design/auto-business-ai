@@ -189,3 +189,25 @@ table.fin tr:hover td { background: rgba(255,255,255,.02); }
 .kpi .k-v { font-weight: 800; font-size: 1.02rem; color: var(--text); }
 svg.chart { width: 100%; height: auto; display: block; }
 .card.warn ul { margin: 6px 0 0; }
+
+/* ---- mobile pass: tables, studies cards, assistant FAB ---- */
+.only-mobile { display: none; }
+@media (max-width: 640px) {
+  .only-mobile { display: block; }
+  .only-desktop { display: none !important; }
+  main { padding-bottom: 96px; }
+  table.fin { font-size: .78rem; }
+  table.fin th, table.fin td { padding: 6px 7px; }
+  .tbl-hint { font-size: .72rem; color: var(--muted); margin: 6px 0 2px; }
+  .studies-cards { display: grid; gap: 10px; }
+  .st-card { background: var(--panel2, var(--panel)); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+  .st-top { display: flex; gap: 10px; align-items: flex-start; }
+  .st-top input { margin-top: 4px; flex: 0 0 auto; width: 18px; height: 18px; }
+  .st-title { color: var(--text); text-decoration: none; font-weight: 700; line-height: 1.5; font-size: .95rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .st-meta { color: var(--muted); font-size: .72rem; margin: 6px 0 10px; }
+  .st-nums { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  .st-nums > div { background: rgba(255,255,255,.03); border: 1px solid var(--border); border-radius: 10px; padding: 6px; text-align: center; }
+  .st-nums span { display: block; font-size: .66rem; color: var(--muted); line-height: 1.4; }
+  .st-nums b { display: block; font-size: .8rem; color: var(--text); margin-top: 2px; }
+  .st-card .btn { width: 100%; justify-content: center; }
+}

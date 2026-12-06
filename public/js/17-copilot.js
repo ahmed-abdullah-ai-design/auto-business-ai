@@ -127,6 +127,18 @@
       <input name="${name}" type="${o.type || 'text'}" ${o.value != null ? `value="${esc(o.value)}"` : ''} ${o.step ? `step="${o.step}"` : ''} ${o.min != null ? `min="${o.min}"` : ''} placeholder="${esc(o.ph || '')}">`;
   }
 
+  // wide tables scroll inside their wrapper on a phone; say so instead of letting a column look cut
+  function hintOverflow() {
+    document.querySelectorAll('.tbl-wrap').forEach((w) => {
+      if (w.scrollWidth > w.clientWidth + 4 && !w.previousElementSibling?.classList?.contains('tbl-hint')) {
+        const h = document.createElement('div');
+        h.className = 'tbl-hint';
+        h.textContent = L('اسحب الجدول أفقيًا لرؤية باقي الأعمدة', 'Swipe the table sideways for the remaining columns');
+        w.parentNode.insertBefore(h, w);
+      }
+    });
+  }
+
   // ---------- provider health ----------
   let HEALTH = null, HEALTH_AT = 0;
   async function loadHealth(force) {
@@ -392,9 +404,21 @@
     try { const res = await api('/copilot/studies'); rows = (res && res.studies) || []; } catch (e) { rows = []; }
     S.list = rows;
     const cmp = `<div class="card" id="cp-compare" style="margin-top:14px;display:none"></div>`;
+    const cards = rows.map((r) => `<div class="st-card">
+      <div class="st-top"><input type="checkbox" class="cp-cmp" value="${r.id}" aria-label="${esc(L('اختر للمقارنة', 'Select to compare'))}">
+        <a href="#/copilot" onclick="CP.open(${r.id});return false" class="st-title">${esc(r.title || '')}</a></div>
+      <div class="st-meta">${esc((r.updated_at || '').slice(0, 16))} · ${r.engine === 'ai' ? 'AI' : esc(L('إطار عمل', 'Framework'))}</div>
+      <div class="st-nums">
+        <div><span>${esc(L('إيراد سنة 1', 'Year-1 revenue'))}</span><b>${r.year1_revenue == null ? '—' : m(r.year1_revenue, r.currency)}</b></div>
+        <div><span>${esc(L('صافي سنة 1', 'Year-1 net'))}</span><b>${r.year1_net == null ? '—' : m(r.year1_net, r.currency)}</b></div>
+        <div><span>${esc(L('التعادل', 'Break-even'))}</span><b>${r.breakeven_units == null ? '—' : Number(r.breakeven_units).toLocaleString('en')}</b></div>
+      </div>
+      <a class="btn ghost sm" href="#/report/${r.id}">${esc(L('تقرير', 'Report'))}</a>
+    </div>`).join('');
     return `
     <div class="toolbar"><h2>${esc(L('دراساتي', 'My studies'))}</h2><a class="btn sm" href="#/copilot">${esc(L('دراسة جديدة', 'New study'))}</a></div>
-    ${rows.length ? `<div class="card"><div class="tbl-wrap"><table class="fin"><thead><tr>
+    ${rows.length ? `<div class="only-mobile studies-cards">${cards}</div>
+    <div class="card only-desktop"><div class="tbl-wrap"><table class="fin"><thead><tr>
       <th></th><th>${esc(L('الدراسة', 'Study'))}</th><th>${esc(L('إيراد سنة 1', 'Year-1 revenue'))}</th><th>${esc(L('صافي سنة 1', 'Year-1 net'))}</th><th>${esc(L('التعادل', 'Break-even'))}</th><th>${esc(L('المحرك', 'Engine'))}</th><th></th></tr></thead><tbody>
       ${rows.map((r) => `<tr>
         <td><input type="checkbox" class="cp-cmp" value="${r.id}"></td>
@@ -407,7 +431,8 @@
       </tr>`).join('')}
       </tbody></table></div>
       <button class="btn ghost sm" style="margin-top:12px" onclick="CP.compare()">${esc(L('قارن المحدد', 'Compare selected'))}</button>
-    </div>` : `<div class="card"><p class="muted">${esc(L('لا دراسات بعد. ابدأ بدراسة من Copilot.', 'No studies yet. Start one in Copilot.'))}</p><a class="btn" href="#/copilot">${esc(L('ابدأ', 'Start'))}</a></div>`}
+    </div>
+    <div class="only-mobile" style="margin-top:12px"><button class="btn ghost sm" onclick="CP.compare()">${esc(L('قارن المحدد', 'Compare selected'))}</button></div>` : `<div class="card"><p class="muted">${esc(L('لا دراسات بعد. ابدأ بدراسة من Copilot.', 'No studies yet. Start one in Copilot.'))}</p><a class="btn" href="#/copilot">${esc(L('ابدأ', 'Start'))}</a></div>`}
     ${cmp}`;
   }
 
@@ -641,6 +666,7 @@
           if (r === 'copilot' && !S.study && document.getElementById('cp-health')) {
             loadHealth().then(paintHealth);
           }
+          if (['copilot', 'studies', 'report'].indexOf(r) !== -1) setTimeout(hintOverflow, 120);
         } catch (e) {}
         return out;
       };
