@@ -910,7 +910,13 @@ export async function handleApi(request, env) {
       if (body.ai !== false && (await aiw.aiEnabled(db, env))) {
         try {
           const cfg = await aiw.aiConfig(db, env);
-          const text = await aiw.chat(cfg, copilot.aiPrompt(input, model, lang), { maxTokens: 2400 });
+          // one retry: provider 5xx spikes are common and a silent downgrade to the local framework costs the user quality
+          let text = null;
+          for (let attempt = 0; attempt < 2 && !text; attempt++) {
+            try { text = await aiw.chat(cfg, copilot.aiPrompt(input, model, lang), { maxTokens: 2400 }); }
+            catch (e) { aiError = String(e.message || e).slice(0, 180); if (attempt === 0) await new Promise((r) => setTimeout(r, 1500)); }
+          }
+          if (!text) throw new Error(aiError || 'ai_empty');
           aiMap = copilot.parseAiSections(text);
           if (Object.keys(aiMap).length) engine = 'ai';
         } catch (e) { aiError = String(e.message || e).slice(0, 180); }
@@ -972,7 +978,7 @@ export async function handleApi(request, env) {
       const model = copilot.computeModel(inputs);
       const lang = study.lang === 'en' ? 'en' : 'ar';
       const keep = {};
-      for (const s of study.sections) if (s && (s.source === 'ai' || s.source === 'template') && s.text) keep[s.key] = s.text;
+      for (const s of study.sections) if (s && (s.source === 'ai' || s.source === 'template') && s.text) keep[s.key] = { text: s.text, source: s.source };
       const sections = copilot.buildSections(inputs, model, lang, keep);
       await db.run('UPDATE copilot_studies SET inputs=?, model=?, sections=?, currency=?, updated_at=datetime(\'now\') WHERE id=? AND user_id=?',
         JSON.stringify(inputs), JSON.stringify(model), JSON.stringify(sections), inputs.currency, study.id, user.id);
