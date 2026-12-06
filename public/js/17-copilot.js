@@ -411,6 +411,10 @@
   .sheet .kpi .k-l { color:#5b6b86; font-size:.78rem; }
   .sheet .kpi .k-v { color:#0a1f44; font-weight:800; font-size:1.05rem; }
   .sheet .chart { width:100%; height:auto; background:#f8fafc; border:1px solid #e3e8f1; border-radius:10px; margin:8px 0; }
+  .sheet .chart text { fill:#5b6b86; }
+  .sheet .chart line { stroke:#c9d3e3; }
+  body.report-mode #app > .toolbar h2 { color:#0a1f44; }
+  body.report-mode #app > .toolbar .btn.ghost { color:#0a1f44; border-color:#c9d3e3; }
   .sheet .warn { background:#fff8e6; border:1px solid #e8cf8a; }
   .sheet .tbl-wrap { margin:10px 0; }
   .sheet table.fin th { background:#0a1f44; color:#fff; }
