@@ -60,12 +60,12 @@
       bars += `<rect x="${(x + w + 2).toFixed(1)}" y="${y(r.variable + r.fixed).toFixed(1)}" width="${w.toFixed(1)}" height="${(H - pad - y(r.variable + r.fixed)).toFixed(1)}" fill="#4c8de8" rx="2"/>`;
       bars += `<text x="${(x + bw * 0.4).toFixed(1)}" y="${H - 12}" font-size="9" fill="#9fb0c9" text-anchor="middle">${i + 1}</text>`;
     });
-    return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${esc(L('الإيراد مقابل التكلفة شهريًا', 'Monthly revenue against cost'))}">
+    return `<div class="legend"><span><i style="background:#d9ab43"></i>${esc(L('الإيراد', 'Revenue'))}</span>
+      <span><i style="background:#4c8de8"></i>${esc(L('إجمالي التكاليف', 'Total cost'))}</span>
+      <span class="muted">${esc(c || '')}</span></div>
+      <svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${esc(L('الإيراد مقابل التكلفة شهريًا', 'Monthly revenue against cost'))}">
       <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#223e6b"/>
-      ${bars}
-      <g font-size="11" fill="#c9d6e8"><rect x="${pad}" y="6" width="10" height="10" fill="#d9ab43"/><text x="${pad + 16}" y="15">${esc(L('الإيراد', 'Revenue'))}</text>
-      <rect x="${pad + 90}" y="6" width="10" height="10" fill="#4c8de8"/><text x="${pad + 106}" y="15">${esc(L('إجمالي التكاليف', 'Total cost'))}</text>
-      <text x="${W - pad}" y="15" text-anchor="end">${esc(c || '')}</text></g></svg>`;
+      ${bars}</svg>`;
   }
 
   function svgCash(model, c) {
@@ -80,12 +80,13 @@
     const y = (v) => H - pad - ((v - min) / span) * (H - pad * 2);
     const pts = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
     const zero = y(0).toFixed(1);
-    return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${esc(L('الرصيد النقدي', 'Cash balance'))}">
+    return `<div class="legend"><span><i style="background:#3fbf7f"></i>${esc(L('الرصيد النقدي', 'Cash balance'))}</span>
+      <span><i style="background:#e05c5c"></i>${esc(L('صفر', 'Zero'))}</span><span class="muted">${esc(c || '')}</span></div>
+      <svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${esc(L('الرصيد النقدي', 'Cash balance'))}">
       <line x1="${pad}" y1="${zero}" x2="${W - pad}" y2="${zero}" stroke="#e05c5c" stroke-dasharray="4 4"/>
       <polyline points="${pts}" fill="none" stroke="#3fbf7f" stroke-width="2.5"/>
       ${vals.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.5" fill="#3fbf7f"/>`).join('')}
-      <text x="${pad}" y="14" font-size="11" fill="#c9d6e8">${esc(L('الرصيد النقدي (الخط الأحمر = صفر)', 'Cash balance (red line = zero)'))}</text>
-      <text x="${W - pad}" y="14" text-anchor="end" font-size="11" fill="#c9d6e8">${esc(c || '')}</text></svg>`;
+      </svg>`;
   }
 
   function kpis(model, c) {
@@ -424,6 +425,8 @@
   .sheet .kpi .k-v { color:#0a1f44; font-weight:800; font-size:1.05rem; }
   .sheet .chart { width:100%; height:auto; background:#f8fafc; border:1px solid #e3e8f1; border-radius:10px; margin:8px 0; }
   .sheet .chart text { fill:#5b6b86; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; font-size:.8rem; color:#5b6b86; margin:6px 0 2px; align-items:center; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-inline-end:6px; vertical-align:middle; }
   .sheet .chart line { stroke:#c9d3e3; }
   body.report-mode #app > .toolbar h2 { color:#0a1f44; }
   body.report-mode #app > .toolbar .btn.ghost { color:#0a1f44; border-color:#c9d3e3; }
