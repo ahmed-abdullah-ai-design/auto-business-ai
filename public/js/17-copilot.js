@@ -252,6 +252,7 @@
     <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn" onclick="CP.save()">${esc(L('حفظ التعديلات', 'Save changes'))}</button>
       <a class="btn blue" href="#/report/${s.id}">${esc(L('التقرير و PDF', 'Report and PDF'))}</a>
+      <button class="btn ghost" onclick="CP.toProject()">${esc(L('أضف لمشاريعي', 'Add to my projects'))}</button>
       <button class="btn ghost" onclick="CP.del()">${esc(L('أرشفة', 'Archive'))}</button>
     </div>
     <div id="cp-save"></div>
@@ -324,6 +325,17 @@
       if (res && res.ok) { S.study = res.study; msg('cp-save', esc(L('اتحفظت التعديلات.', 'Changes saved.')), 'var(--ok)'); }
     } catch (e) { msg('cp-save', esc(errText(e)), 'var(--bad)'); }
   }
+  async function toProject() {
+    if (!S.study) return;
+    try {
+      const res = await api('/copilot/study/' + S.study.id + '/to-project', { body: {} });
+      if (res && res.ok) {
+        msg('cp-save', esc(res.already ? L('الدراسة مربوطة بمشروعك بالفعل. ', 'This study is already in your projects. ') : L('اتضافت لمشاريعي. ', 'Added to your projects. ')) +
+          `<a href="#/projects" style="color:inherit;text-decoration:underline">${esc(L('افتح مشاريعي', 'Open my projects'))}</a>`, 'var(--ok)');
+      }
+    } catch (e) { msg('cp-save', esc(errText(e)), 'var(--bad)'); }
+  }
+
   async function del() {
     if (!S.study) return;
     if (!confirm(L('أرشفة الدراسة؟', 'Archive this study?'))) return;
@@ -528,7 +540,7 @@
   }
 
   // ---------- wiring ----------
-  window.CP = { build, recalc, recalcSoon, save, del, open: openStudy, compare, toggleEdit, applyEdit, buyReport, backToStudy, newStudy: () => { S.study = null; render(); }, state: S };
+  window.CP = { build, recalc, recalcSoon, save, toProject, del, open: openStudy, compare, toggleEdit, applyEdit, buyReport, backToStudy, newStudy: () => { S.study = null; render(); }, state: S };
 
   routes['copilot'] = () => pageCopilot();
   routes['studies'] = () => pageStudies();

@@ -982,6 +982,24 @@ export async function handleApi(request, env) {
       return json({ ok: true, inputs, model, sections });
     }
 
+    const toProjMatch = path.match(/^\/api\/copilot\/study\/(\d+)\/to-project$/);
+    if (toProjMatch && method === 'POST') {
+      if (!user) return json({ error: 'auth_required' }, 401);
+      const study = await loadStudy(Number(toProjMatch[1]), user.id);
+      if (!study) return json({ error: 'not_found' }, 404);
+      const plan = await auth.activePlan(db, user.id);
+      if (plan.projects_limit >= 0) {
+        const c = (await db.get(`SELECT COUNT(*) c FROM business_projects WHERE user_id=? AND status!='archived'`, user.id)).c;
+        if (c >= plan.projects_limit) return json({ error: 'project_limit', plan: plan.code, limit: plan.projects_limit }, 402);
+      }
+      const linked = await db.get(`SELECT id FROM business_projects WHERE user_id=? AND content LIKE ?`, user.id, '%"copilot_study_id":' + study.id + '%');
+      if (linked) return json({ ok: true, id: linked.id, already: true });
+      const info = await db.run('INSERT INTO business_projects (user_id,title,idea,mode,currency,city,content) VALUES (?,?,?,?,?,?,?)',
+        user.id, String(study.title || '').slice(0, 200), study.idea || '', 'copilot', study.currency || 'EGP', study.city || null,
+        asJsonObject({ copilot_study_id: study.id, engine: study.engine, sections: study.sections, model: study.model, inputs: study.inputs }));
+      return json({ ok: true, id: info.lastInsertRowid });
+    }
+
     if (path === '/api/copilot/compare' && method === 'GET') {
       if (!user) return json({ error: 'auth_required' }, 401);
       const ids = String(url.searchParams.get('ids') || '').split(',').map((x) => Number(x)).filter(Boolean).slice(0, 4);
