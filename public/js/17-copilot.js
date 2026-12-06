@@ -412,15 +412,13 @@
   .sheet .kpi .k-v { color:#0a1f44; font-weight:800; font-size:1.05rem; }
   .sheet .chart { width:100%; height:auto; background:#f8fafc; border:1px solid #e3e8f1; border-radius:10px; margin:8px 0; }
   .sheet .warn { background:#fff8e6; border:1px solid #e8cf8a; }
-  .tbl-wrap { overflow-x:auto; margin:8px 0; }
-  table.fin { width:100%; border-collapse:collapse; font-size:.86rem; }
-  table.fin th { background:#0a1f44; color:#fff; text-align:start; padding:7px 9px; font-weight:600; }
-  table.fin td { border-bottom:1px solid #e3e8f1; padding:6px 9px; color:#33415c; }
-  table.fin td.lead { font-weight:700; color:#0a1f44; }
-  .kpi { background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:12px; }
-  .kpi .k-l { color:var(--muted); font-size:.78rem; }
-  .kpi .k-v { font-weight:800; font-size:1.05rem; }
-  .chart { width:100%; height:auto; }
+  .sheet .tbl-wrap { margin:10px 0; }
+  .sheet table.fin th { background:#0a1f44; color:#fff; }
+  .sheet table.fin td { color:#33415c; border-bottom:1px solid #e3e8f1; }
+  .sheet table.fin td.lead { color:#0a1f44; }
+  .sheet .kpi { background:#f4f6fa; border:1px solid #dde3ee; }
+  .sheet .kpi .k-l { color:#5b6b86; }
+  .sheet .kpi .k-v { color:#0a1f44; }
   @media print {
     body.report-mode { background:#fff; }
     #topbar, #footer, #bottom-bar, .no-print, .skip { display:none !important; }
@@ -451,6 +449,7 @@
     try { data = await api('/copilot/report/' + id); }
     catch (e) { return `<div class="card"><p class="muted">${esc(errText(e))}</p><a class="btn ghost" href="#/studies">${esc(L('دراساتي', 'My studies'))}</a></div>`; }
     S.report = data; S.entitled = !!data.entitled;
+    injectReportCss(true);
     const s = data.study || {};
     const model = s.model || {};
     const c = s.currency || cur();
@@ -555,6 +554,10 @@
 
   // report styles + body class follow the route
   try {
+    window.addEventListener('hashchange', function () {
+      const r = (location.hash.replace('#/', '').split('/')[0]) || 'home';
+      if (r !== 'report') injectReportCss(false);
+    });
     const _render = window.render;
     if (typeof _render === 'function') {
       window.render = async function () {

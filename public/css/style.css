@@ -176,3 +176,16 @@ body.has-menu.menu-open .more-btn { display: none; }
 .skip:focus,.skip:focus-visible{top:8px;outline:3px solid #fff;outline-offset:2px}
 a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--gold2,#c9a227);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}}
+
+/* ---- EDARA 2.0 Copilot: shared components (study view, lists, report) ---- */
+.tbl-wrap { overflow-x: auto; margin: 10px 0; -webkit-overflow-scrolling: touch; }
+table.fin { width: 100%; border-collapse: collapse; font-size: .86rem; }
+table.fin th { background: var(--panel2); color: var(--text); text-align: start; padding: 8px 10px; font-weight: 600; white-space: nowrap; }
+table.fin td { border-bottom: 1px solid var(--border); padding: 7px 10px; color: var(--muted); white-space: nowrap; }
+table.fin td.lead { font-weight: 700; color: var(--text); white-space: normal; }
+table.fin tr:hover td { background: rgba(255,255,255,.02); }
+.kpi { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.kpi .k-l { color: var(--muted); font-size: .78rem; margin-bottom: 4px; }
+.kpi .k-v { font-weight: 800; font-size: 1.02rem; color: var(--text); }
+svg.chart { width: 100%; height: auto; display: block; }
+.card.warn ul { margin: 6px 0 0; }
