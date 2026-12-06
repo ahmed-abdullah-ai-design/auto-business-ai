@@ -414,11 +414,11 @@
   .sheet h2 { font-size:1.15rem; margin:20px 0 8px; padding-bottom:6px; border-bottom:2px solid #d9ab43; }
   .sheet h3 { font-size:1rem; }
   .sheet p, .sheet li { color:#33415c; font-size:.95rem; line-height:1.75; }
-  .sheet .cover { text-align:center; padding:60px 20px; }
-  .sheet .cover .logo { font-weight:800; letter-spacing:3px; color:#d9ab43; }
-  .sheet .cover h1 { font-size:2rem; margin:18px 0 6px; }
-  .sheet .cover .sub { color:#5b6b86; }
-  .sheet .cover .meta { margin-top:28px; font-size:.9rem; color:#5b6b86; }
+  .sheet.cover { text-align:center; padding:60px 20px; }
+  .sheet.cover .logo { font-weight:800; letter-spacing:3px; color:#d9ab43; }
+  .sheet.cover h1 { font-size:2rem; margin:18px 0 6px; }
+  .sheet.cover .sub { color:#5b6b86; }
+  .sheet.cover .meta { margin-top:28px; font-size:.9rem; color:#5b6b86; }
   .sheet .kpi { background:#f4f6fa; border:1px solid #dde3ee; border-radius:10px; padding:12px; }
   .sheet .kpi .k-l { color:#5b6b86; font-size:.78rem; }
   .sheet .kpi .k-v { color:#0a1f44; font-weight:800; font-size:1.05rem; }
@@ -442,8 +442,13 @@
     .sheet { box-shadow:none; border-radius:0; padding:0; margin:0; }
     .sheet + .sheet { page-break-before: always; }
     .sheet h2 { page-break-after: avoid; }
-    table.fin { page-break-inside: auto; }
+    .tbl-wrap { overflow: visible !important; }
+    table.fin { page-break-inside: auto; font-size: 8.4pt; }
+    table.fin th, table.fin td { padding: 3.5px 4px; }
     table.fin tr { page-break-inside: avoid; }
+    .sheet.cover { min-height: 235mm; display: flex; flex-direction: column; justify-content: center; padding: 0; }
+    .sheet .chart { page-break-inside: avoid; }
+    svg.chart { max-height: 78mm; }
     @page { size: A4; margin: 14mm; }
   }`;
 
