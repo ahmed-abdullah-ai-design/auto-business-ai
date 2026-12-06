@@ -7,6 +7,7 @@ import reg from '../lib/registry.js';
 import docgen from '../lib/docgen.js';
 import board from '../lib/board.js';
 import skillsLib from '../lib/skills.js';
+import copilot from '../lib/copilot.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -17,6 +18,40 @@ async function ensureResetTable(db) {
 async function ensureGoalsTable(db) {
   await db.run(`CREATE TABLE IF NOT EXISTS goals (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, title TEXT NOT NULL, progress INTEGER NOT NULL DEFAULT 0, due_date TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
 }
+// ---- Business Copilot storage (created on first use; no migration step needed) ----
+let copilotReady = false;
+async function ensureCopilotTables(db) {
+  if (copilotReady) return;
+  await db.run(`CREATE TABLE IF NOT EXISTS copilot_studies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, title TEXT, idea TEXT, currency TEXT, city TEXT, lang TEXT DEFAULT 'ar',
+    inputs TEXT, model TEXT, sections TEXT, engine TEXT DEFAULT 'local', ai_error TEXT, status TEXT DEFAULT 'active',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+  await db.run(`CREATE TABLE IF NOT EXISTS report_unlocks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, study_id INTEGER, payment_id INTEGER,
+    status TEXT DEFAULT 'active', created_at TEXT DEFAULT CURRENT_TIMESTAMP)`);
+  try { await db.run('ALTER TABLE payments ADD COLUMN kind TEXT'); } catch (e) {}
+  copilotReady = true;
+}
+
+// Store JSON columns safely: accepts an object, a JSON string, or a double-encoded string.
+// Guards the old "[object Object]" bug: a string column that is not valid JSON never reaches the DB as-is.
+function asJsonObject(v) {
+  if (v === null || v === undefined) return '{}';
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (!s || s === '[object Object]') return '{}';
+    try { const p = JSON.parse(s); return typeof p === 'string' ? asJsonObject(p) : JSON.stringify(p); }
+    catch (e) { return JSON.stringify({ text: s.slice(0, 20000) }); }
+  }
+  if (typeof v === 'object') return JSON.stringify(v);
+  return JSON.stringify({ value: v });
+}
+function parseJson(v, fallback) {
+  if (v === null || v === undefined || v === '') return fallback;
+  if (typeof v === 'object') return v;
+  try { const p = JSON.parse(v); return p === null ? fallback : p; } catch (e) { return fallback; }
+}
+
 async function sha256hex(str) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -91,7 +126,22 @@ async function activatePayment(db, paymentId, newStatus, reviewerId) {
   if (!pay) return false;
   if (pay.status === 'paid' && newStatus === 'paid') return true;
   await db.run(`UPDATE payments SET status=?, reviewed_by=?, reviewed_at=datetime('now') WHERE id=?`, newStatus, reviewerId, paymentId);
-  if (newStatus === 'paid') await grantPlan(db, pay.user_id, pay.plan_id, pay.period);
+  if (newStatus === 'paid') {
+    if (pay.plan_id) await grantPlan(db, pay.user_id, pay.plan_id, pay.period);
+    else await unlockReportPayment(db, pay);
+  }
+  return true;
+}
+
+// A one-off report payment (no plan attached) unlocks exactly the study it was bought for.
+async function unlockReportPayment(db, pay) {
+  const m = String(pay.reference || '').match(/report:(\d+)/);
+  if (!m) return false;
+  const studyId = Number(m[1]);
+  const existing = await db.get(`SELECT id FROM report_unlocks WHERE user_id=? AND study_id=? AND status='active'`, pay.user_id, studyId);
+  if (existing) return true;
+  await db.run(`INSERT INTO report_unlocks (user_id, study_id, payment_id, status) VALUES (?,?,?,?)`, pay.user_id, studyId, pay.id, 'active');
+  await db.run('INSERT INTO notifications (user_id, kind, title, body) VALUES (?,?,?,?)', pay.user_id, 'billing', 'تقرير مدفوع مفتوح', 'تم تأكيد الدفع وفتح تصدير التقرير. / Report export unlocked after payment confirmation.');
   return true;
 }
 
@@ -628,7 +678,7 @@ export async function handleApi(request, env) {
     const { title, idea, mode, country, city, industry, currency, target_market, content } = await readBody();
     if (!title) return json({ error: 'title_required' }, 400);
     const info = await db.run('INSERT INTO business_projects (user_id,title,idea,mode,country,city,industry,currency,target_market,content) VALUES (?,?,?,?,?,?,?,?,?,?)',
-      user.id, String(title).slice(0, 200), idea || '', mode || 'quick', country || null, city || null, industry || null, currency || null, target_market || null, JSON.stringify(content || {}));
+      user.id, String(title).slice(0, 200), idea || '', mode || 'quick', country || null, city || null, industry || null, currency || null, target_market || null, asJsonObject(content));
     return json({ ok: true, id: info.lastInsertRowid });
   }
   const projMatch = path.match(/^\/api\/projects\/(\d+)$/);
@@ -638,7 +688,8 @@ export async function handleApi(request, env) {
     if (method === 'GET') {
       const p = await db.get('SELECT * FROM business_projects WHERE id=? AND user_id=?', pid, user.id);
       if (!p) return json({ error: 'not_found' }, 404);
-      p.content = JSON.parse(p.content || '{}');
+      p.content = parseJson(p.content, {});
+      if (typeof p.content === 'string') p.content = parseJson(p.content, {});
       return json({ project: p });
     }
     if (method === 'PUT') {
@@ -648,7 +699,7 @@ export async function handleApi(request, env) {
       await db.run(`UPDATE business_projects SET title=COALESCE(?,title), idea=COALESCE(?,idea), status=COALESCE(?,status),
         country=COALESCE(?,country), city=COALESCE(?,city), industry=COALESCE(?,industry), currency=COALESCE(?,currency),
         target_market=COALESCE(?,target_market), content=COALESCE(?,content), updated_at=datetime('now') WHERE id=?`,
-        title ?? null, idea ?? null, ['draft', 'active', 'archived'].includes(status) ? status : null, country ?? null, city ?? null, industry ?? null, currency ?? null, target_market ?? null, content ? JSON.stringify(content) : null, p.id);
+        title ?? null, idea ?? null, ['draft', 'active', 'archived'].includes(status) ? status : null, country ?? null, city ?? null, industry ?? null, currency ?? null, target_market ?? null, content ? asJsonObject(content) : null, p.id);
       return json({ ok: true });
     }
     if (method === 'DELETE') {
@@ -815,6 +866,165 @@ export async function handleApi(request, env) {
     if (!payment_id || !['paid', 'failed', 'refunded'].includes(status)) return json({ error: 'bad_payload' }, 400);
     await activatePayment(db, Number(payment_id), status, null);
     return json({ ok: true });
+  }
+
+  // ---- Business Copilot (EDARA 2.0): idea -> 12-section study backed by a computed financial model ----
+  if (path.startsWith('/api/copilot')) {
+    await ensureCopilotTables(db);
+    const loadStudy = async (id, ownerId) => {
+      const row = await db.get('SELECT * FROM copilot_studies WHERE id=? AND user_id=?', id, ownerId);
+      if (!row) return null;
+      row.inputs = parseJson(row.inputs, {});
+      row.model = parseJson(row.model, {});
+      row.sections = parseJson(row.sections, []);
+      if (typeof row.inputs === 'string') row.inputs = parseJson(row.inputs, {});
+      if (typeof row.model === 'string') row.model = parseJson(row.model, {});
+      if (typeof row.sections === 'string') row.sections = parseJson(row.sections, []);
+      return row;
+    };
+    const isEntitled = async (u, studyId) => {
+      if (u.role === 'admin') return true;
+      const plan = await auth.activePlan(db, u.id);
+      const feats = parseJson(plan && plan.features, []);
+      if (Array.isArray(feats) && feats.indexOf('export') !== -1) return true;
+      const un = await db.get(`SELECT id FROM report_unlocks WHERE user_id=? AND study_id=? AND status='active'`, u.id, studyId);
+      return !!un;
+    };
+    const reportPrice = async () => Number(await auth.getSetting(db, 'report_price_egp', '149')) || 149;
+
+    if (path === '/api/copilot/study' && method === 'POST') {
+      if (!user) return json({ error: 'auth_required' }, 401);
+      if (auth.rateLimited(`cp:${user.id}`, 60000, 6)) return json({ error: 'rate_limited' }, 429);
+      const plan = await auth.activePlan(db, user.id);
+      const body = await readBody();
+      const lang = (body.lang || user.preferred_lang || 'ar') === 'en' ? 'en' : 'ar';
+      const input = copilot.normalizeInput(body.input || {});
+      if (!input.idea) return json({ error: 'idea_required' }, 400);
+      if (plan.generations_limit >= 0) {
+        const used = (await db.get(`SELECT COUNT(*) c FROM ai_usage WHERE user_id=? AND action='copilot' AND date(created_at)=date('now')`, user.id)).c;
+        if (used >= plan.generations_limit) return json({ error: 'limit_reached', plan: plan.code, limit: plan.generations_limit }, 402);
+      }
+      if (!(await spendCredit(db, user.id, 'copilot'))) return json({ error: 'no_credits' }, 402);
+      const model = copilot.computeModel(input);
+      let aiMap = {}, engine = 'local', aiError = '';
+      if (body.ai !== false && (await aiw.aiEnabled(db, env))) {
+        try {
+          const cfg = await aiw.aiConfig(db, env);
+          const text = await aiw.chat(cfg, copilot.aiPrompt(input, model, lang), { maxTokens: 2400 });
+          aiMap = copilot.parseAiSections(text);
+          if (Object.keys(aiMap).length) engine = 'ai';
+        } catch (e) { aiError = String(e.message || e).slice(0, 180); }
+      }
+      const sections = copilot.buildSections(input, model, lang, aiMap);
+      const title = (lang === 'ar' ? 'دراسة: ' : 'Study: ') + input.idea.slice(0, 90);
+      const info = await db.run('INSERT INTO copilot_studies (user_id,title,idea,currency,city,lang,inputs,model,sections,engine,ai_error) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+        user.id, title, input.idea, input.currency, input.city, lang, JSON.stringify(input), JSON.stringify(model), JSON.stringify(sections), engine, aiError || null);
+      await db.run(`INSERT INTO ai_usage (user_id, action, tool, credits_used) VALUES (?,?,?,1)`, user.id, 'copilot', 'copilot');
+      const study = await loadStudy(info.lastInsertRowid, user.id);
+      return json({ ok: true, study, remaining_credits: await auth.creditBalance(db, user.id) });
+    }
+
+    if (path === '/api/copilot/studies' && method === 'GET') {
+      if (!user) return json({ error: 'auth_required' }, 401);
+      const rows = await db.all('SELECT id,title,idea,currency,engine,lang,model,created_at,updated_at,status FROM copilot_studies WHERE user_id=? AND status!=\'archived\' ORDER BY updated_at DESC LIMIT 60', user.id);
+      const studies = rows.map((r) => {
+        const m = parseJson(r.model, {});
+        return { id: r.id, title: r.title, currency: r.currency, engine: r.engine, lang: r.lang, created_at: r.created_at, updated_at: r.updated_at,
+          year1_revenue: m.year1 ? m.year1.revenue : null, year1_net: m.year1 ? m.year1.net : null,
+          breakeven_units: m.breakeven ? m.breakeven.units : null };
+      });
+      return json({ studies });
+    }
+
+    const stMatch = path.match(/^\/api\/copilot\/study\/(\d+)$/);
+    if (stMatch) {
+      if (!user) return json({ error: 'auth_required' }, 401);
+      const study = await loadStudy(Number(stMatch[1]), user.id);
+      if (!study) return json({ error: 'not_found' }, 404);
+      if (method === 'GET') return json({ study });
+      if (method === 'PUT') {
+        const body = await readBody();
+        const title = body.title ? String(body.title).slice(0, 200) : study.title;
+        const sections = Array.isArray(body.sections) ? body.sections.slice(0, 40) : study.sections;
+        let inputs = study.inputs, model = study.model;
+        if (body.inputs) {
+          inputs = copilot.normalizeInput({ ...study.inputs, ...body.inputs });
+          model = copilot.computeModel(inputs);
+        }
+        await db.run('UPDATE copilot_studies SET title=?, sections=?, inputs=?, model=?, currency=?, updated_at=datetime(\'now\') WHERE id=? AND user_id=?',
+          title, JSON.stringify(sections), JSON.stringify(inputs), JSON.stringify(model), inputs.currency, study.id, user.id);
+        return json({ ok: true, study: await loadStudy(study.id, user.id) });
+      }
+      if (method === 'DELETE') {
+        await db.run(`UPDATE copilot_studies SET status='archived', updated_at=datetime('now') WHERE id=? AND user_id=?`, study.id, user.id);
+        return json({ ok: true });
+      }
+    }
+
+    const recalcMatch = path.match(/^\/api\/copilot\/study\/(\d+)\/recalc$/);
+    if (recalcMatch && method === 'POST') {
+      if (!user) return json({ error: 'auth_required' }, 401);
+      if (auth.rateLimited(`cpr:${user.id}`, 60000, 40)) return json({ error: 'rate_limited' }, 429);
+      const study = await loadStudy(Number(recalcMatch[1]), user.id);
+      if (!study) return json({ error: 'not_found' }, 404);
+      const body = await readBody();
+      const inputs = copilot.normalizeInput({ ...study.inputs, ...(body.inputs || {}) });
+      const model = copilot.computeModel(inputs);
+      const lang = study.lang === 'en' ? 'en' : 'ar';
+      const keep = {};
+      for (const s of study.sections) if (s && (s.source === 'ai' || s.source === 'template') && s.text) keep[s.key] = s.text;
+      const sections = copilot.buildSections(inputs, model, lang, keep);
+      await db.run('UPDATE copilot_studies SET inputs=?, model=?, sections=?, currency=?, updated_at=datetime(\'now\') WHERE id=? AND user_id=?',
+        JSON.stringify(inputs), JSON.stringify(model), JSON.stringify(sections), inputs.currency, study.id, user.id);
+      return json({ ok: true, inputs, model, sections });
+    }
+
+    if (path === '/api/copilot/compare' && method === 'GET') {
+      if (!user) return json({ error: 'auth_required' }, 401);
+      const ids = String(url.searchParams.get('ids') || '').split(',').map((x) => Number(x)).filter(Boolean).slice(0, 4);
+      if (ids.length < 2) return json({ error: 'need_two_ids' }, 400);
+      const out = [];
+      for (const id of ids) {
+        const s = await loadStudy(id, user.id);
+        if (!s) continue;
+        out.push({ id: s.id, title: s.title, currency: s.currency, inputs: s.inputs, model: s.model });
+      }
+      return json({ studies: out });
+    }
+
+    const reportMatch = path.match(/^\/api\/copilot\/report\/(\d+)$/);
+    if (reportMatch && method === 'GET') {
+      if (!user) return json({ error: 'auth_required' }, 401);
+      const study = await loadStudy(Number(reportMatch[1]), user.id);
+      if (!study) return json({ error: 'not_found' }, 404);
+      const entitled = await isEntitled(user, study.id);
+      const price = await reportPrice();
+      if (!entitled) {
+        // the server only sends what the free preview contains; the rest never leaves the database
+        return json({ entitled: false, one_off: { amount: price, currency: 'EGP' },
+          study: { id: study.id, title: study.title, idea: study.idea, currency: study.currency, engine: study.engine, created_at: study.created_at,
+            inputs: study.inputs, model: { currency: study.model.currency, year1: study.model.year1, breakeven: study.model.breakeven, startupTotal: study.model.startupTotal, fixedTotal: study.model.fixedTotal, marginPct: study.model.marginPct, warnings: study.model.warnings },
+            sections: (study.sections || []).slice(0, 2) } });
+      }
+      return json({ entitled: true, one_off: { amount: price, currency: 'EGP' }, study });
+    }
+
+    const unlockMatch = path.match(/^\/api\/copilot\/report\/(\d+)\/unlock$/);
+    if (unlockMatch && method === 'POST') {
+      if (!user) return json({ error: 'auth_required' }, 401);
+      const study = await loadStudy(Number(unlockMatch[1]), user.id);
+      if (!study) return json({ error: 'not_found' }, 404);
+      if (await isEntitled(user, study.id)) return json({ ok: true, already: true, status: 'active' });
+      const pend = await db.get(`SELECT COUNT(*) c FROM payments WHERE user_id=? AND status='pending'`, user.id);
+      if (pend && pend.c >= 3) return json({ error: 'too_many_pending' }, 429);
+      const price = await reportPrice();
+      const info = await db.run('INSERT INTO payments (user_id, plan_id, amount, currency, method, status, reference, period, kind) VALUES (?,?,?,?,?,?,?,?,?)',
+        user.id, null, price, 'EGP', 'manual', 'pending', 'report:' + study.id, 'one_off', 'report');
+      await auth.audit(db, user.id, 'report_purchase_request', 'payment', info.lastInsertRowid, 'report:' + study.id + '/' + price, ip);
+      await notifyOwner(db, `${user.email} requested a one-off report (${price} EGP) for study #${study.id}. Review it in Admin > Payments.`);
+      return json({ ok: true, payment_id: info.lastInsertRowid, status: 'pending', amount: price, currency: 'EGP',
+        instructions: await auth.getSetting(db, 'manual_payment_instructions', '') || DEFAULT_PAY_INSTR });
+    }
   }
 
   // ---- admin ----

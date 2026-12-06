@@ -650,10 +650,10 @@ async function pageAdmin(tab) {
     window._pend = pend;
     const pendHTML = pend.length ? pend.map(p => `<div class="card" style="margin-bottom:14px;border:2px solid var(--gold)">
       <div style="font-size:1.1rem"><b>${esc(p.user_name || '')}</b> · ${esc(p.email)}</div>
-      <div style="font-size:1.4rem;margin:8px 0;color:var(--gold)"><b>${esc(p.plan_name_ar || p.plan_code || '')} / ${esc(p.plan_name_en || '')}</b> - ${esc(p.amount)} ${esc(p.currency || 'EGP')}</div>
+      <div style="font-size:1.4rem;margin:8px 0;color:var(--gold)"><b>${p.kind === 'report' ? 'تقرير Copilot واحد / One Copilot report' : esc(p.plan_name_ar || p.plan_code || '') + ' / ' + esc(p.plan_name_en || '')}</b> - ${esc(p.amount)} ${esc(p.currency || 'EGP')}</div>
       <div>${esc(p.reference || '-')}</div>
       <div class="muted" style="font-size:.8rem">#${p.id} · ${esc(p.created_at)}</div>
-      <button class="btn" style="width:100%;font-size:1.2rem;padding:16px;margin-top:12px" onclick="confirmActivate(${p.id})">تفعيل الباقة / Activate plan</button>
+      <button class="btn" style="width:100%;font-size:1.2rem;padding:16px;margin-top:12px" onclick="confirmActivate(${p.id})">${p.kind === 'report' ? 'تأكيد الدفع وفتح التقرير / Confirm and unlock' : 'تفعيل الباقة / Activate plan'}</button>
       <button class="btn bad" style="width:100%;margin-top:10px;padding:12px" onclick="confirmReject(${p.id})">رفض / Reject</button></div>`).join('') : `<p class="muted">لا توجد طلبات دفع معلقة / No pending payments.</p>`;
     body = `<h3 style="margin-bottom:10px">طلبات الدفع المعلقة / Pending payments (${pend.length})</h3>${pendHTML}<h3 style="margin:18px 0 10px">السجل / History</h3><div style="overflow-x:auto"><table class="data"><tr><th>ID</th><th>User</th><th>Plan</th><th>Amount</th><th>Method</th><th>Status</th><th></th></tr>${payments.filter(p => p.status !== 'pending').map(p => `
       <tr><td>${p.id}</td><td>${esc(p.email)}</td><td>${esc(p.plan_code || '')}</td><td>${p.amount} ${esc(p.currency)}</td><td>${esc(p.method)}</td>
