@@ -525,9 +525,9 @@
     #topbar, #footer, #bottom-bar, #pa-btn, #pa-panel, .no-print, .skip { display:none !important; }
     main { max-width:none !important; padding:0 !important; margin:0 !important; }
     .sheet { box-shadow:none; border-radius:0; padding:0; margin:0; }
-    .sheet.cover, .sheet.summary { page-break-after: always; }
+    .sheet.cover { page-break-after: always; }
     .sheet + .sheet { border-top:1px solid #e3e8f1; margin-top:14px; padding-top:10px; }
-    .sheet.cover + .sheet, .sheet.summary + .sheet { border-top:0; margin-top:0; padding-top:0; }
+    .sheet.cover + .sheet { border-top:0; margin-top:0; padding-top:0; }
     .sheet h2 { page-break-after: avoid; break-after: avoid; }
     .sheet h3 { page-break-after: avoid; break-after: avoid; }
     .sheet p { orphans:2; widows:2; }
