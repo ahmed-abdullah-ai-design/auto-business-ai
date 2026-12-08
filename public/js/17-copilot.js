@@ -660,10 +660,13 @@
     if (btn) { btn.disabled = true; btn.textContent = L('جارٍ تجهيز الملف…', 'Preparing the file…'); }
     try {
       await ensurePdfLibs();
-      const u = window.state && window.state.user;
-      const bytes = await window.EDARA_PDF.buildReportPdf(rep.study, {
-        ownerName: (u && (u.name || u.full_name)) || '',
-      });
+      let owner = '';
+      try {
+        const u = (typeof state !== 'undefined' && state && state.user) || null;
+        owner = (u && (u.name || u.full_name)) || '';
+        if (!owner) { const me = await api('/auth/me'); owner = (me && (me.name || me.full_name)) || ''; }
+      } catch (e) { owner = ''; }
+      const bytes = await window.EDARA_PDF.buildReportPdf(rep.study, { ownerName: owner });
       const blob = new Blob([bytes], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
