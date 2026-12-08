@@ -4,8 +4,9 @@
   const L = (ar, en) => (state.lang === 'en' ? en : ar);
   const cur = () => (state.user && state.user.currency) || 'EGP';
   const n = (v) => { const x = Number(String(v == null ? '' : v).replace(/[,\s]/g, '')); return Number.isFinite(x) ? x : 0; };
-  const m = (v, c) => (Number(v) || 0).toLocaleString('en', { maximumFractionDigits: 0 }) + ' ' + (c || cur());
-  const pct = (v) => (Number(v) || 0).toLocaleString('en', { maximumFractionDigits: 1 }) + '%';
+  const LRM = '\u200E';
+  const m = (v, c) => LRM + (Number(v) || 0).toLocaleString('en', { maximumFractionDigits: 0 }) + ' ' + (c || cur()) + LRM;
+  const pct = (v) => LRM + (Number(v) || 0).toLocaleString('en', { maximumFractionDigits: 1 }) + '%' + LRM;
 
   const S = { study: null, report: null, entitled: false, list: [], busy: false, editing: {}, timer: null };
 
@@ -524,8 +525,12 @@
     #topbar, #footer, #bottom-bar, #pa-btn, #pa-panel, .no-print, .skip { display:none !important; }
     main { max-width:none !important; padding:0 !important; margin:0 !important; }
     .sheet { box-shadow:none; border-radius:0; padding:0; margin:0; }
-    .sheet + .sheet { page-break-before: always; }
-    .sheet h2 { page-break-after: avoid; }
+    .sheet.cover, .sheet.summary { page-break-after: always; }
+    .sheet + .sheet { border-top:1px solid #e3e8f1; margin-top:14px; padding-top:10px; }
+    .sheet.cover + .sheet, .sheet.summary + .sheet { border-top:0; margin-top:0; padding-top:0; }
+    .sheet h2 { page-break-after: avoid; break-after: avoid; }
+    .sheet h3 { page-break-after: avoid; break-after: avoid; }
+    .sheet p { orphans:2; widows:2; }
     .tbl-wrap { overflow: visible !important; }
     table.fin { page-break-inside: auto; font-size: 8.4pt; }
     table.fin th, table.fin td { padding: 3.5px 4px; }
@@ -563,9 +568,9 @@
     const today = new Date().toISOString().slice(0, 10);
 
     const cover = `<section class="sheet cover">
-      <div class="logo">EDARA | إدارة</div>
+      <div class="logo" dir="ltr">EDARA | إدارة</div>
       <h1>${esc(s.title || L('دراسة مشروع', 'Business study'))}</h1>
-      <div class="sub">${esc(L('Think. Plan. Manage. Launch.', 'Think. Plan. Manage. Launch.'))}</div>
+      <div class="sub" dir="ltr">${esc(L('Think. Plan. Manage. Launch.', 'Think. Plan. Manage. Launch.'))}</div>
       <div class="meta">
         ${esc(L('صاحب المشروع: ', 'Prepared for: '))}${esc((s.inputs || {}).owner || (state.user && state.user.name) || '')}<br>
         ${esc(L('السوق: ', 'Market: '))}${esc([(s.inputs || {}).city, (s.inputs || {}).market].filter(Boolean).join(' / ') || '—')}<br>
@@ -575,7 +580,7 @@
       ${S.entitled ? '' : `<p class="muted" style="margin-top:26px;color:#b7791f">${esc(L('نسخة معاينة — التقرير الكامل بعد تأكيد الدفع.', 'Preview copy — the full report unlocks after payment is confirmed.'))}</p>`}
     </section>`;
 
-    const summary = `<section class="sheet">
+    const summary = `<section class="sheet summary">
       <h1>${esc(L('الملخص التنفيذي', 'Executive summary'))}</h1>
       <p>${esc((s.inputs || {}).idea || '')}</p>
       ${kpis(model, c)}
