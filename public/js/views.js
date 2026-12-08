@@ -675,7 +675,20 @@ async function pageAdmin(tab) {
     body = `<table class="data"><tr><th>ID</th><th>User</th><th>Subject</th><th>Status</th></tr>${tickets.map(x => `<tr><td>${x.id}</td><td>${esc(x.email)}</td><td>${esc(x.subject)}</td><td>${esc(x.status)}</td></tr>`).join('')}</table>`;
   } else if (tab === 'settings') {
     const { settings } = await api('/admin/settings');
-    body = `<form class="card" onsubmit="return saveSetting(event)" style="max-width:none">
+    const setKeys = ['groq_api_key', 'openrouter_api_key', 'ai_api_key', 'ai_base_url', 'ai_model'];
+    const isSet = (k) => { const row = settings.find((x) => x.key === k); return row && row.value ? '•••set•••' : ''; };
+    body = `<div class="card" style="max-width:none;margin-bottom:14px">
+      <h3>AI providers</h3>
+      <p class="muted" style="font-size:.84rem">Groq is tried first (gpt-oss-120b, then gpt-oss-20b), then OpenRouter, then the legacy provider. Paste a key and save; the value is stored server-side and never shown again.</p>
+      <div class="grid cols2">
+        ${setKeys.map((k) => `<div><label>${esc(k)}</label>
+          <input name="${k}" id="set-${k}" type="password" autocomplete="off" spellcheck="false" placeholder="${esc(isSet(k) || 'not set')}">
+          <button class="btn sm" style="margin-top:6px" type="button" onclick="saveSettingKey('${k}','set-${k}')">${t('save')}</button></div>`).join('')}
+      </div>
+      <div id="ai-status" class="muted" style="font-size:.82rem;margin-top:8px"></div>
+      <button class="btn ghost sm" style="margin-top:8px" type="button" onclick="checkAiStatus()">Test the AI provider</button>
+    </div>
+    <form class="card" onsubmit="return saveSetting(event)" style="max-width:none">
       <label>key</label><input name="key" required pattern="[a-zA-Z0-9_]{2,60}">
       <label>value</label><input name="value">
       <button class="btn sm" style="margin-top:10px" type="submit">${t('save')}</button></form>
@@ -715,6 +728,28 @@ async function savePlan(ev, code) {
 async function saveSetting(ev) {
   ev.preventDefault();
   await api('/admin/settings', { method: 'PUT', body: { key: ev.target.key.value, value: ev.target.value.value } }); render(); return false;
+}
+async function saveSettingKey(key, inputId) {
+  const el = document.getElementById(inputId);
+  const v = (el && el.value || '').trim();
+  if (!v) { alert('Paste the key first.'); return; }
+  try {
+    await api('/admin/settings', { method: 'PUT', body: { key, value: v } });
+    el.value = '';
+    const st = document.getElementById('ai-status');
+    if (st) st.textContent = key + ' saved. Testing the provider...';
+    await checkAiStatus(true);
+  } catch (e) { alert((e.data && e.data.error) || e.message || 'failed'); }
+}
+async function checkAiStatus(force) {
+  const st = document.getElementById('ai-status');
+  if (st) st.textContent = 'Testing...';
+  try {
+    const h = await api('/copilot/health' + (force ? '?force=1' : ''));
+    if (st) st.textContent = h.ok ? 'Provider OK: ' + (h.model || 'ready') : 'Provider failing: ' + (h.error || 'unknown');
+  } catch (e) {
+    if (st) st.textContent = 'Provider failing: ' + ((e.data && e.data.error) || e.message || 'unknown');
+  }
 }
 
 async function pageWorkspaces() {

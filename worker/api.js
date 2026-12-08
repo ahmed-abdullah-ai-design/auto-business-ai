@@ -906,7 +906,9 @@ export async function handleApi(request, env) {
     };
 
     if (path === '/api/copilot/health' && method === 'GET') {
-      const h = await aiHealth();
+      const force = url.searchParams.get('force') === '1';
+      if (force && auth.rateLimited(`aih:${ip}`, 60000, 10)) return json({ error: 'rate_limited' }, 429);
+      const h = await aiHealth(force ? 0 : 300000);
       return json({ ai_enabled: h.enabled, ok: h.ok, model: h.model || '', error: h.ok ? '' : (h.error || ''), checked_at: h.checked_at || null });
     }
 
