@@ -599,11 +599,43 @@
     <div class="toolbar no-print" style="margin-bottom:12px">
       <h2 style="margin:0">${esc(L('التقرير', 'Report'))}</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${S.entitled ? `<button class="btn" onclick="window.print()">${esc(L('طباعة / حفظ PDF', 'Print / Save PDF'))}</button>` : ''}
+        ${S.entitled ? `<button class="btn" id="cp-print-btn" onclick="CP.printReport()">${esc(L('طباعة / حفظ PDF', 'Print / Save PDF'))}</button>` : ''}
         <a class="btn ghost" href="#/copilot" onclick="CP.backToStudy();return false">${esc(L('رجوع للدراسة', 'Back to study'))}</a>
       </div>
     </div>
     <div id="cp-report">${cover}${summary}${body}${footer}</div>`;
+  }
+
+  // Print / save as PDF. window.print() opens the browser's own print dialog,
+  // which blocks the page until it is closed, so hand off only after the click
+  // has painted and never let a second click open a second dialog.
+  let printing = false;
+  function printReport() {
+    if (printing) return;
+    printing = true;
+    const btn = document.getElementById('cp-print-btn');
+    const restore = () => {
+      printing = false;
+      if (!btn) return;
+      btn.disabled = false;
+      if (btn.getAttribute('data-label')) btn.textContent = btn.getAttribute('data-label');
+    };
+    if (btn) {
+      btn.setAttribute('data-label', btn.textContent);
+      btn.disabled = true;
+      btn.textContent = L('جارٍ تجهيز الطباعة…', 'Preparing print…');
+    }
+    window.addEventListener('afterprint', restore, { once: true });
+    requestAnimationFrame(() => setTimeout(() => {
+      try {
+        window.print();
+      } catch (e) {
+        restore();
+        alert(L('المتصفح ده مانع الطباعة من الصفحة. افتح الرابط في Chrome أو Safari واطبع من قائمة المتصفح (مشاركة ثم طباعة).', 'This browser blocks printing from the page. Open the link in Chrome or Safari and print from the browser menu (Share, then Print).'));
+        return;
+      }
+      setTimeout(restore, 1200);
+    }, 60));
   }
 
   async function buyReport() {
@@ -622,7 +654,7 @@
   }
 
   // ---------- wiring ----------
-  window.CP = { build, recalc, recalcSoon, save, toProject, del, open: openStudy, compare, toggleEdit, applyEdit, buyReport, backToStudy, regen, health: () => loadHealth(true), newStudy: () => { S.study = null; render(); }, state: S };
+  window.CP = { build, recalc, recalcSoon, save, toProject, del, open: openStudy, compare, toggleEdit, applyEdit, buyReport, backToStudy, regen, printReport, health: () => loadHealth(true), newStudy: () => { S.study = null; render(); }, state: S };
 
   routes['copilot'] = () => pageCopilot();
   routes['studies'] = () => pageStudies();
