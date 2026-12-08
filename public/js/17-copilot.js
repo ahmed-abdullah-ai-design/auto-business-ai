@@ -68,7 +68,7 @@
       bars += `<rect x="${(x + w + 2).toFixed(1)}" y="${y(r.variable + r.fixed).toFixed(1)}" width="${w.toFixed(1)}" height="${(H - pad - y(r.variable + r.fixed)).toFixed(1)}" fill="#4c8de8" rx="2"/>`;
       bars += `<text x="${(x + bw * 0.4).toFixed(1)}" y="${H - 12}" font-size="9" fill="#9fb0c9" text-anchor="middle">${i + 1}</text>`;
     });
-    const grid = [0, max / 2.24, max / 1.12].map((t) => `<line x1="${padL}" y1="${y(t).toFixed(1)}" x2="${W - pad}" y2="${y(t).toFixed(1)}" style="stroke:#e6ebf3" stroke-width="1"/><text x="${padL - 9}" y="${(y(t) + 3).toFixed(1)}" font-size="9" fill="#7b8aa3" text-anchor="end">${axisFmt(t)}</text>`).join('');
+    const grid = [0, max / 2.24, max / 1.12].map((t) => `<line x1="${padL}" y1="${y(t).toFixed(1)}" x2="${W - pad}" y2="${y(t).toFixed(1)}" style="stroke:#e6ebf3" stroke-width="1"/><text x="${padL - 17}" y="${(y(t) + 3).toFixed(1)}" font-size="9" fill="#7b8aa3" text-anchor="end">${axisFmt(t)}</text>`).join('');
     return `<div class="legend"><span><i style="background:#d9ab43"></i>${esc(L('الإيراد', 'Revenue'))}</span>
       <span><i style="background:#4c8de8"></i>${esc(L('إجمالي التكاليف', 'Total cost'))}</span>
       <span class="muted">${esc(c || '')}</span></div>
@@ -94,7 +94,7 @@
     const pts = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
     const zero = y(0).toFixed(1);
     const ticks = [max0, (max0 + min0) / 2, min0];
-    const grid = ticks.map((t) => `<line x1="${padL}" y1="${y(t).toFixed(1)}" x2="${W - pad}" y2="${y(t).toFixed(1)}" style="stroke:#e6ebf3" stroke-width="1"/><text x="${padL - 9}" y="${(y(t) + 3).toFixed(1)}" font-size="9" fill="#7b8aa3" text-anchor="end">${axisFmt(t)}</text>`).join('');
+    const grid = ticks.map((t) => `<line x1="${padL}" y1="${y(t).toFixed(1)}" x2="${W - pad}" y2="${y(t).toFixed(1)}" style="stroke:#e6ebf3" stroke-width="1"/><text x="${padL - 17}" y="${(y(t) + 3).toFixed(1)}" font-size="9" fill="#7b8aa3" text-anchor="end">${axisFmt(t)}</text>`).join('');
     return `<div class="legend"><span><i style="background:#3fbf7f"></i>${esc(L('الرصيد النقدي', 'Cash balance'))}</span>
       <span><i style="background:#e05c5c"></i>${esc(L('صفر', 'Zero'))}</span><span class="muted">${esc(c || '')}</span></div>
       <svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${esc(L('الرصيد النقدي', 'Cash balance'))}">
