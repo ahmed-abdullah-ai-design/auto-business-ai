@@ -619,11 +619,65 @@
     <div class="toolbar no-print" style="margin-bottom:12px">
       <h2 style="margin:0">${esc(L('التقرير', 'Report'))}</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${S.entitled ? `<button class="btn" id="cp-print-btn" onclick="CP.printReport()">${esc(L('طباعة / حفظ PDF', 'Print / Save PDF'))}</button>` : ''}
+        ${S.entitled ? `<button class="btn gold" id="cp-dl-btn" onclick="CP.downloadPdf()">${esc(L('تحميل PDF', 'Download PDF'))}</button><button class="btn ghost" id="cp-print-btn" onclick="CP.printReport()">${esc(L('طباعة', 'Print'))}</button>` : ''}
         <a class="btn ghost" href="#/copilot" onclick="CP.backToStudy();return false">${esc(L('رجوع للدراسة', 'Back to study'))}</a>
       </div>
     </div>
     <div id="cp-report">${cover}${summary}${body}${footer}</div>`;
+  }
+
+  // Download PDF: builds the real vector report in the browser with pdf-lib and
+  // downloads it as a file, so it works on a phone without the print dialog.
+  let pdfLibs = null;
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      const el = document.createElement('script');
+      el.src = src;
+      el.onload = () => res();
+      el.onerror = () => rej(new Error('script ' + src));
+      document.head.appendChild(el);
+    });
+  }
+  function ensurePdfLibs() {
+    if (window.EDARA_PDF) return Promise.resolve();
+    if (!pdfLibs) {
+      pdfLibs = loadScript('/vendor/pdf-lib.min.js')
+        .then(() => loadScript('/vendor/fontkit.umd.js'))
+        .then(() => loadScript('/vendor/shaper.js'))
+        .then(() => loadScript('/vendor/amiri.js'))
+        .then(() => loadScript('/js/20-pdf.js?v=1'))
+        .catch((e) => { pdfLibs = null; throw e; });
+    }
+    return pdfLibs;
+  }
+  let exporting = false;
+  async function downloadPdf() {
+    const rep = S.report;
+    if (!rep || !rep.study || exporting) return;
+    const btn = document.getElementById('cp-dl-btn');
+    const label = btn ? btn.textContent : '';
+    exporting = true;
+    if (btn) { btn.disabled = true; btn.textContent = L('جارٍ تجهيز الملف…', 'Preparing the file…'); }
+    try {
+      await ensurePdfLibs();
+      const u = window.state && window.state.user;
+      const bytes = await window.EDARA_PDF.buildReportPdf(rep.study, {
+        ownerName: (u && (u.name || u.full_name)) || '',
+      });
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'EDARA-report-' + rep.study.id + '.pdf';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 6000);
+    } catch (e) {
+      alert(L('تعذر تجهيز الملف. استخدم زر الطباعة كبديل.', 'Could not build the file. Use the print button instead.'));
+    } finally {
+      exporting = false;
+      if (btn) { btn.disabled = false; btn.textContent = label; }
+    }
   }
 
   // Print / save as PDF. window.print() opens the browser's own print dialog,
@@ -674,7 +728,7 @@
   }
 
   // ---------- wiring ----------
-  window.CP = { build, recalc, recalcSoon, save, toProject, del, open: openStudy, compare, toggleEdit, applyEdit, buyReport, backToStudy, regen, printReport, health: () => loadHealth(true), newStudy: () => { S.study = null; render(); }, state: S };
+  window.CP = { build, recalc, recalcSoon, save, toProject, del, open: openStudy, compare, toggleEdit, applyEdit, buyReport, backToStudy, regen, printReport, downloadPdf, health: () => loadHealth(true), newStudy: () => { S.study = null; render(); }, state: S };
 
   routes['copilot'] = () => pageCopilot();
   routes['studies'] = () => pageStudies();
