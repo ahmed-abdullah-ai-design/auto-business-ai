@@ -925,6 +925,19 @@ export async function handleApi(request, env) {
           if (Object.keys(again).length > Object.keys(map).length) map = again;
         } catch (e) {}
       }
+      // a section the model skipped would otherwise show as the free framework text inside an AI study
+      const missing = copilot.QUAL_KEYS.filter((k) => !map[k]);
+      if (Object.keys(map).length >= 6 && missing.length && missing.length <= 4) {
+        try {
+          const msgs = copilot.aiPrompt(input, model, lang);
+          msgs[1] = { role: 'user', content: msgs[1].content + '\n\n' + (lang === 'en'
+            ? 'Write ONLY these missing sections, each on its own line as "### key": ' + missing.join(', ')
+            : 'اكتب فقط هذه الأقسام الناقصة، كل قسم في سطر يبدأ بـ"### key": ' + missing.join(', ')) };
+          const text = await aiw.chat(cfg, msgs, { maxTokens: 1400, plain: false });
+          const extra = copilot.parseAiSections(text || '');
+          for (const k of missing) if (extra[k]) map[k] = extra[k];
+        } catch (e) {}
+      }
       return { map, error: Object.keys(map).length ? '' : 'ai_no_sections' };
     };
 
