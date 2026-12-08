@@ -905,6 +905,29 @@ export async function handleApi(request, env) {
       return { enabled: true, ok: !!r.ok, model: r.model || '', error: r.error || '', checked_at: Date.now() };
     };
 
+    // Runs the qualitative pass and returns { map, error }. The provider's plain-text
+    // post-processing strips '#' headings, so this call keeps them (plain:false) or every
+    // section collapses into the first one. Below 6 parsed sections the result is not a real
+    // AI study: retry once with a blunt instruction, then let the caller fall back honestly.
+    const runAiSections = async (input, model, lang) => {
+      const cfg = await aiw.aiConfig(db, env);
+      const once = async (extra) => {
+        const msgs = copilot.aiPrompt(input, model, lang);
+        if (extra) msgs[1] = { role: 'user', content: msgs[1].content + extra };
+        const text = await aiw.chat(cfg, msgs, { maxTokens: 2600, plain: false });
+        return copilot.parseAiSections(text || '');
+      };
+      let map = {};
+      try { map = await once(''); } catch (e) { return { map: {}, error: String(e.message || e).slice(0, 180) }; }
+      if (Object.keys(map).length < 6) {
+        try {
+          const again = await once('\n\nCRITICAL: output ALL 8 sections. Each section starts on its own line with "### " then the key exactly as listed above, then 3-6 bullets. Never merge two sections.');
+          if (Object.keys(again).length > Object.keys(map).length) map = again;
+        } catch (e) {}
+      }
+      return { map, error: Object.keys(map).length ? '' : 'ai_no_sections' };
+    };
+
     if (path === '/api/copilot/health' && method === 'GET') {
       const force = url.searchParams.get('force') === '1';
       if (force && auth.rateLimited(`aih:${ip}`, 60000, 10)) return json({ error: 'rate_limited' }, 429);
@@ -932,16 +955,11 @@ export async function handleApi(request, env) {
       if (health.ok) {
         if (!(await spendCredit(db, user.id, 'copilot'))) return json({ error: 'no_credits' }, 402);
         charged = true;
-        try {
-          const cfg = await aiw.aiConfig(db, env);
-          // single attempt: the provider already retries its own models, and a second 45s wait
-          // would leave the user staring at a spinner before getting the framework anyway
-          const text = await aiw.chat(cfg, copilot.aiPrompt(input, model, lang), { maxTokens: 2400 });
-          if (!text) throw new Error('ai_empty');
-          aiMap = copilot.parseAiSections(text);
-          if (Object.keys(aiMap).length) engine = 'ai';
-          else aiError = 'ai_no_sections';
-        } catch (e) { aiError = String(e.message || e).slice(0, 180); }
+        const run = await runAiSections(input, model, lang);
+        aiMap = run.map;
+        aiError = run.error;
+        // an AI study means the written sections actually arrived, not one section and seven templates
+        if (Object.keys(aiMap).length >= 6) engine = 'ai';
         if (engine !== 'ai') {
           // provider failed mid-request: give the credit back, the study stays a free framework copy
           await auth.addCredits(db, user.id, 1, 'refund:copilot_framework');
@@ -971,15 +989,9 @@ export async function handleApi(request, env) {
       const lang = study.lang === 'en' ? 'en' : 'ar';
       const input = copilot.normalizeInput(study.inputs || {});
       const model = copilot.computeModel(input);
-      let aiMap = {};
-      try {
-        const cfg = await aiw.aiConfig(db, env);
-        const text = await aiw.chat(cfg, copilot.aiPrompt(input, model, lang), { maxTokens: 2400 });
-        aiMap = copilot.parseAiSections(text || '');
-      } catch (e) {
-        return json({ error: 'provider_unavailable', detail: String(e.message || e).slice(0, 160) }, 503);
-      }
-      if (!Object.keys(aiMap).length) return json({ error: 'provider_unavailable', detail: 'empty' }, 503);
+      const run = await runAiSections(input, model, lang);
+      const aiMap = run.map;
+      if (Object.keys(aiMap).length < 6) return json({ error: 'provider_unavailable', detail: run.error || 'incomplete', parsed: Object.keys(aiMap).length }, 503);
       const sections = copilot.buildSections(input, model, lang, aiMap);
       // free re-generation: the framework copy was delivered without taking a credit
       await db.run(`UPDATE copilot_studies SET sections=?, engine='ai', ai_error=NULL, updated_at=datetime('now') WHERE id=? AND user_id=?`,
