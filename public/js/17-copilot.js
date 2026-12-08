@@ -506,7 +506,7 @@
   .sheet .kpi .k-v { color:#0a1f44; }
   @media print {
     body.report-mode { background:#fff; }
-    #topbar, #footer, #bottom-bar, .no-print, .skip { display:none !important; }
+    #topbar, #footer, #bottom-bar, #pa-btn, #pa-panel, .no-print, .skip { display:none !important; }
     main { max-width:none !important; padding:0 !important; margin:0 !important; }
     .sheet { box-shadow:none; border-radius:0; padding:0; margin:0; }
     .sheet + .sheet { page-break-before: always; }
