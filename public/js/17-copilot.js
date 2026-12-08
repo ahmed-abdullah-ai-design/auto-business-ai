@@ -58,7 +58,7 @@
     const rows = model.monthly || [];
     if (!rows.length) return '';
     const W = 720, H = 240, pad = 34, padL = 54, bw = (W - padL - pad) / rows.length;
-    const max = Math.max.apply(null, rows.map((r) => Math.max(r.revenue, r.variable + r.fixed, 1)));
+    const max = Math.max.apply(null, rows.map((r) => Math.max(r.revenue, r.variable + r.fixed, 1))) * 1.08;
     const y = (v) => H - pad - (Math.max(0, v) / max) * (H - pad * 2);
     let bars = '';
     rows.forEach((r, i) => {
@@ -68,7 +68,7 @@
       bars += `<rect x="${(x + w + 2).toFixed(1)}" y="${y(r.variable + r.fixed).toFixed(1)}" width="${w.toFixed(1)}" height="${(H - pad - y(r.variable + r.fixed)).toFixed(1)}" fill="#4c8de8" rx="2"/>`;
       bars += `<text x="${(x + bw * 0.4).toFixed(1)}" y="${H - 12}" font-size="9" fill="#9fb0c9" text-anchor="middle">${i + 1}</text>`;
     });
-    const grid = [0, max / 2, max].map((t) => `<line x1="${padL}" y1="${y(t).toFixed(1)}" x2="${W - pad}" y2="${y(t).toFixed(1)}" style="stroke:#e6ebf3" stroke-width="1"/><text x="${padL - 6}" y="${(y(t) + 3).toFixed(1)}" font-size="9" fill="#7b8aa3" text-anchor="end">${axisFmt(t)}</text>`).join('');
+    const grid = [0, max / 2.16, max / 1.08].map((t) => `<line x1="${padL}" y1="${y(t).toFixed(1)}" x2="${W - pad}" y2="${y(t).toFixed(1)}" style="stroke:#e6ebf3" stroke-width="1"/><text x="${padL - 6}" y="${(y(t) + 3).toFixed(1)}" font-size="9" fill="#7b8aa3" text-anchor="end">${axisFmt(t)}</text>`).join('');
     return `<div class="legend"><span><i style="background:#d9ab43"></i>${esc(L('الإيراد', 'Revenue'))}</span>
       <span><i style="background:#4c8de8"></i>${esc(L('إجمالي التكاليف', 'Total cost'))}</span>
       <span class="muted">${esc(c || '')}</span></div>
@@ -83,14 +83,17 @@
     if (!rows.length) return '';
     const W = 720, H = 220, pad = 34, padL = 54;
     const vals = [model.openingCash].concat(rows.map((r) => r.closing));
-    const max = Math.max.apply(null, vals.concat([1]));
-    const min = Math.min.apply(null, vals.concat([0]));
+    const max0 = Math.max.apply(null, vals.concat([1]));
+    const min0 = Math.min.apply(null, vals.concat([0]));
+    const head = Math.max(1, max0 - min0);
+    const max = max0 + head * 0.08;
+    const min = min0 - head * 0.02;
     const span = Math.max(1, max - min);
     const x = (i) => padL + (i / (vals.length - 1)) * (W - padL - pad);
     const y = (v) => H - pad - ((v - min) / span) * (H - pad * 2);
     const pts = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
     const zero = y(0).toFixed(1);
-    const ticks = [max, (max + min) / 2, min];
+    const ticks = [max0, (max0 + min0) / 2, min0];
     const grid = ticks.map((t) => `<line x1="${padL}" y1="${y(t).toFixed(1)}" x2="${W - pad}" y2="${y(t).toFixed(1)}" style="stroke:#e6ebf3" stroke-width="1"/><text x="${padL - 6}" y="${(y(t) + 3).toFixed(1)}" font-size="9" fill="#7b8aa3" text-anchor="end">${axisFmt(t)}</text>`).join('');
     return `<div class="legend"><span><i style="background:#3fbf7f"></i>${esc(L('الرصيد النقدي', 'Cash balance'))}</span>
       <span><i style="background:#e05c5c"></i>${esc(L('صفر', 'Zero'))}</span><span class="muted">${esc(c || '')}</span></div>
