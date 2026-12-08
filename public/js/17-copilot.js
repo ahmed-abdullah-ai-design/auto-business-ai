@@ -47,44 +47,56 @@
       <tbody>${t.rows.map((r) => `<tr>${r.map((c, i) => `<td${i === 0 ? ' class="lead"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   }
 
+  function axisFmt(v) {
+    const n = Math.abs(v);
+    if (n >= 1000000) return (v / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (n >= 1000) return Math.round(v / 1000) + 'k';
+    return String(Math.round(v));
+  }
+
   function svgRevenue(model, c) {
     const rows = model.monthly || [];
     if (!rows.length) return '';
-    const W = 720, H = 240, pad = 34, bw = (W - pad * 2) / rows.length;
+    const W = 720, H = 240, pad = 34, padL = 54, bw = (W - padL - pad) / rows.length;
     const max = Math.max.apply(null, rows.map((r) => Math.max(r.revenue, r.variable + r.fixed, 1)));
     const y = (v) => H - pad - (Math.max(0, v) / max) * (H - pad * 2);
     let bars = '';
     rows.forEach((r, i) => {
-      const x = pad + i * bw + bw * 0.12;
+      const x = padL + i * bw + bw * 0.12;
       const w = bw * 0.34;
       bars += `<rect x="${x.toFixed(1)}" y="${y(r.revenue).toFixed(1)}" width="${w.toFixed(1)}" height="${(H - pad - y(r.revenue)).toFixed(1)}" fill="#d9ab43" rx="2"/>`;
       bars += `<rect x="${(x + w + 2).toFixed(1)}" y="${y(r.variable + r.fixed).toFixed(1)}" width="${w.toFixed(1)}" height="${(H - pad - y(r.variable + r.fixed)).toFixed(1)}" fill="#4c8de8" rx="2"/>`;
       bars += `<text x="${(x + bw * 0.4).toFixed(1)}" y="${H - 12}" font-size="9" fill="#9fb0c9" text-anchor="middle">${i + 1}</text>`;
     });
+    const grid = [0, max / 2, max].map((t) => `<line x1="${padL}" y1="${y(t).toFixed(1)}" x2="${W - pad}" y2="${y(t).toFixed(1)}" style="stroke:#e6ebf3" stroke-width="1"/><text x="${padL - 6}" y="${(y(t) + 3).toFixed(1)}" font-size="9" fill="#7b8aa3" text-anchor="end">${axisFmt(t)}</text>`).join('');
     return `<div class="legend"><span><i style="background:#d9ab43"></i>${esc(L('الإيراد', 'Revenue'))}</span>
       <span><i style="background:#4c8de8"></i>${esc(L('إجمالي التكاليف', 'Total cost'))}</span>
       <span class="muted">${esc(c || '')}</span></div>
       <svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${esc(L('الإيراد مقابل التكلفة شهريًا', 'Monthly revenue against cost'))}">
-      <line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" stroke="#223e6b"/>
+      ${grid}
+      <line x1="${padL}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}" style="stroke:#223e6b"/>
       ${bars}</svg>`;
   }
 
   function svgCash(model, c) {
     const rows = model.cash || [];
     if (!rows.length) return '';
-    const W = 720, H = 220, pad = 34;
+    const W = 720, H = 220, pad = 34, padL = 54;
     const vals = [model.openingCash].concat(rows.map((r) => r.closing));
     const max = Math.max.apply(null, vals.concat([1]));
     const min = Math.min.apply(null, vals.concat([0]));
     const span = Math.max(1, max - min);
-    const x = (i) => pad + (i / (vals.length - 1)) * (W - pad * 2);
+    const x = (i) => padL + (i / (vals.length - 1)) * (W - padL - pad);
     const y = (v) => H - pad - ((v - min) / span) * (H - pad * 2);
     const pts = vals.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
     const zero = y(0).toFixed(1);
+    const ticks = [max, (max + min) / 2, min];
+    const grid = ticks.map((t) => `<line x1="${padL}" y1="${y(t).toFixed(1)}" x2="${W - pad}" y2="${y(t).toFixed(1)}" style="stroke:#e6ebf3" stroke-width="1"/><text x="${padL - 6}" y="${(y(t) + 3).toFixed(1)}" font-size="9" fill="#7b8aa3" text-anchor="end">${axisFmt(t)}</text>`).join('');
     return `<div class="legend"><span><i style="background:#3fbf7f"></i>${esc(L('الرصيد النقدي', 'Cash balance'))}</span>
       <span><i style="background:#e05c5c"></i>${esc(L('صفر', 'Zero'))}</span><span class="muted">${esc(c || '')}</span></div>
       <svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${esc(L('الرصيد النقدي', 'Cash balance'))}">
-      <line x1="${pad}" y1="${zero}" x2="${W - pad}" y2="${zero}" stroke="#e05c5c" stroke-dasharray="4 4"/>
+      ${grid}
+      <line x1="${padL}" y1="${zero}" x2="${W - pad}" y2="${zero}" style="stroke:#e05c5c" stroke-dasharray="4 4"/>
       <polyline points="${pts}" fill="none" stroke="#3fbf7f" stroke-width="2.5"/>
       ${vals.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.5" fill="#3fbf7f"/>`).join('')}
       </svg>`;
