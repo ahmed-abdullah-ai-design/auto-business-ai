@@ -45,6 +45,12 @@ export const CAPS = [
     detail: 'Groq · Orpheus. للعربي: canopylabs/orpheus-arabic-saudi (لهجة سعودية، 6 أصوات)، للإنجليزي: canopylabs/orpheus-v1-english (6 أصوات). حد الطلب 200 حرف، والاستوديو بيقسّم النص تلقائيًا ويجمّع الصوت.',
   },
   {
+    ar: 'تعليق صوتي بلهجة مصرية',
+    status: 'off', needsKey: false,
+    price: 'Azure Speech: ‏$15 لكل مليون حرف، و0.5 مليون حرف neural مجانًا شهريًا',
+    detail: 'مش متصل. الأصوات المصرية عند Azure هي ar-EG-SalmaNeural (أنثى) و ar-EG-ShakirNeural (رجل). Groq مالوش صوت مصري خالص، صوته العربي سعودي بس.',
+  },
+  {
     ar: 'الترجمة والملف النصي SRT',
     status: 'live', needsKey: false,
     detail: 'بتتولد من نفس نص التعليق، ومقسمة على مدة الصوت الحقيقي، وبتتحرق في الفيديو وبتنزل ملف SRT لوحده.',
