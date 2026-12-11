@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>استوديو العروض التقديمية | EDARA</title>
+<meta name="description" content="استوديو عروض تقديمية: توليد بالذكاء الاصطناعي، محرر شرائح حقيقي، وتصدير PowerPoint و PDF وصور لكل شريحة.">
+<link rel="icon" href="/brand/2-favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/studio/studio.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="EDARA"><img src="/brand/1-icon.svg" alt="" width="30" height="30"><b>EDARA</b><span class="bar"></span><span>استوديو العروض</span></a>
+  <div class="top-actions">
+    <button class="btn ghost" id="btn-new" type="button">عرض جديد</button>
+    <button class="btn ghost" id="btn-open" type="button">فتح ملف</button>
+    <input type="file" id="file-open" accept="application/json,.json" hidden>
+    <button class="btn primary" id="btn-ai" type="button">توليد بالذكاء الاصطناعي</button>
+    <div class="menu">
+      <button class="btn" id="btn-export" type="button" aria-haspopup="true" aria-expanded="false">تصدير ▾</button>
+      <div class="menu-panel" id="export-menu" hidden>
+        <button type="button" data-export="pptx">PowerPoint (.pptx)</button>
+        <button type="button" data-export="pdf">PDF</button>
+        <button type="button" data-export="png">صور PNG (ZIP)</button>
+        <button type="button" data-export="json">ملف المشروع (.json)</button>
+      </div>
+    </div>
+    <button class="btn" id="btn-present" type="button">عرض</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="rail" id="rail" aria-label="الشرائح"></aside>
+
+  <section class="stage">
+    <div class="stage-bar">
+      <span id="slide-counter" class="muted">1 / 1</span>
+      <div class="spacer"></div>
+      <label class="muted small">القالب
+        <select id="theme-select"></select>
+      </label>
+      <label class="muted small">اللغة
+        <select id="lang-select"><option value="ar">عربي</option><option value="en">English</option></select>
+      </label>
+      <button class="btn sm" id="btn-fit" type="button" title="ملاءمة الشريحة">ملاءمة</button>
+    </div>
+    <div class="canvas-wrap" id="canvas-wrap">
+      <div class="canvas" id="canvas"></div>
+    </div>
+    <div class="stage-foot">
+      <span id="qa-status" class="muted small"></span>
+    </div>
+  </section>
+
+  <aside class="inspector" id="inspector" aria-label="خصائص الشريحة"></aside>
+</main>
+
+<dialog id="ai-dialog" class="dialog">
+  <form method="dialog" id="ai-form">
+    <h2>توليد عرض بالذكاء الاصطناعي</h2>
+    <p class="muted small">اكتب الموضوع أو الصق نصًا طويلًا، والاستوديو يبني هيكل الشرائح. المحتوى النهائي مسؤوليتك: راجعه قبل التصدير.</p>
+    <label>الموضوع أو النص
+      <textarea id="ai-topic" rows="5" required placeholder="مثال: خطة تسويق لمشروع صغير في مصر / أو الصق تقريرًا كاملًا"></textarea>
+    </label>
+    <div class="grid2">
+      <label>الجمهور
+        <input id="ai-audience" type="text" placeholder="مثال: أصحاب مشروعات صغيرة">
+      </label>
+      <label>عدد الشرائح
+        <select id="ai-count"><option>6</option><option selected>8</option><option>10</option><option>12</option></select>
+      </label>
+      <label>اللغة
+        <select id="ai-lang"><option value="ar">عربي</option><option value="en">English</option></select>
+      </label>
+      <label>القالب
+        <select id="ai-theme"></select>
+      </label>
+    </div>
+    <p id="ai-error" class="err" hidden></p>
+    <div class="dialog-actions">
+      <button class="btn ghost" value="cancel" type="button" id="ai-cancel">إلغاء</button>
+      <button class="btn primary" id="ai-go" type="submit">توليد</button>
+    </div>
+    <p class="muted small" id="ai-engine-note"></p>
+  </form>
+</dialog>
+
+<div class="present" id="present" hidden>
+  <div class="present-stage" id="present-stage"></div>
+  <div class="present-bar"><button class="btn ghost sm" id="present-exit" type="button">خروج (Esc)</button><span class="muted small" id="present-count"></span></div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="/vendor/pptxgen.bundle.js"></script>
+<script src="/vendor/html2canvas.min.js"></script>
+<script src="/vendor/jspdf.umd.min.js"></script>
+<script src="/vendor/jszip.min.js"></script>
+<script src="/studio/studio-deck.js"></script>
+<script src="/studio/studio-pptx.js"></script>
+<script src="/studio/app.js"></script>
+</body>
+</html>

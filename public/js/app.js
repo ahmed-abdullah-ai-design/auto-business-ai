@@ -148,6 +148,7 @@ function renderNav() {
     items.push(`<a href="#/crm" data-r="crm"><i class="ni">🤝</i><span>${t('crm')}</span></a>`);
     items.push(`<a href="#/documents" data-r="documents"><i class="ni">📄</i><span>${t('documents')}</span></a>`);
     items.push(`<a href="#/skills" data-r="skills"><i class="ni">🎓</i><span>${t('skills')}</span></a>`);
+    items.push(`<a href="/studio/"><i class="ni">📊</i><span>${state.lang === 'en' ? 'Presentation Studio' : 'استوديو العروض'}</span></a>`);
     items.push(`<a href="#/workspaces" data-r="workspaces"><i class="ni">🏢</i><span>${t('workspaces')}</span></a>`);
     items.push(`<a href="#/pricing" data-r="pricing"><i class="ni">💎</i><span>${t('pricing')}</span></a>`);
     items.push(`<a href="#/payments" data-r="payments"><i class="ni">🧾</i><span>${state.lang === 'en' ? 'My payments' : 'مدفوعاتي'}</span></a>`);
@@ -158,6 +159,7 @@ function renderNav() {
     items.push('</div>');
   } else {
     items.push(`<a href="#/pricing" data-r="pricing"><i class="ni">💎</i><span>${t('pricing')}</span></a>`);
+    items.push(`<a href="/studio/"><i class="ni">📊</i><span>${state.lang === 'en' ? 'Presentation Studio' : 'استوديو العروض'}</span></a>`);
   }
   document.getElementById('nav').innerHTML = items.join('');
   let mb = document.getElementById('menu-btn');
