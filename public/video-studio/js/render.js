@@ -222,6 +222,7 @@ function ring(ctx, W, H, L, S, t, seed) {
 
 function sceneIndex(ctx, W, H, L, S, i, n) {
   ctx.save();
+  ctx.direction = 'ltr'; // keep "01 / 05" from being reordered by bidi
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   ctx.fillStyle = S.accent;
   ctx.font = `800 ${L.idxSize}px Cairo, sans-serif`;
