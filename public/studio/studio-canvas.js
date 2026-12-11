@@ -24,14 +24,14 @@
     return out;
   }
 
-  const NUMERIC = /^[\d\s\-\u2013\/.:%\u0660-\u0669]+$/;
+  const NUMERIC = /^[\d\s\-\u2010\u2011\u2012\u2013\/.:%\u0660-\u0669]+$/;
 
   function drawCellText(ctx, text, anchorX, cy, e) {
-    const t = String(text == null ? '' : text);
-    const numeric = NUMERIC.test(t);
-    ctx.direction = numeric ? 'ltr' : (e.rtl ? 'rtl' : 'ltr');
+    let t = String(text == null ? '' : text).replace(/[\u2010\u2011\u2012\u2013]/g, '-');
+    const numeric = NUMERIC.test(t.trim());
+    // bidi: isolate a numeric cell so '1-7' keeps its order inside an RTL table
+    if (numeric) t = '\u200E' + t + '\u200E';
     ctx.fillText(t, anchorX, cy);
-    ctx.direction = e.rtl ? 'rtl' : 'ltr';
   }
 
   function drawTextBlock(ctx, e, isBullets) {
