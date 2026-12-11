@@ -6,8 +6,20 @@
 (function (root) {
   const W = 13.333, H = 7.5;           // 16:9 inches
   const M = 0.9;                        // side margin
-  // His standing attribution: the trainer credit every deck carries unless he edits it.
-  const DEFAULT_AUTHOR = '\u0623\u062d\u0645\u062f \u0645\u062d\u0645\u062f \u0639\u0628\u062f\u0627\u0644\u0644\u0647 \u2014 \u0645\u062f\u0631\u0628';
+  // His standing attribution, in his own word order: trainer first, then the name.
+  const DEFAULT_AUTHOR_AR = '\u0627\u0644\u0645\u062f\u0631\u0628 \u0623\u062d\u0645\u062f \u0645\u062d\u0645\u062f \u0639\u0628\u062f\u0627\u0644\u0644\u0647';
+  const DEFAULT_AUTHOR_EN = 'Trainer Ahmed Mohamed Abdallah';
+  const LEGACY_AUTHOR = '\u0623\u062d\u0645\u062f \u0645\u062d\u0645\u062f \u0639\u0628\u062f\u0627\u0644\u0644\u0647 \u2014 \u0645\u062f\u0631\u0628';
+  const DEFAULT_AUTHOR = DEFAULT_AUTHOR_AR;
+
+  // A deck-level credit the user typed wins; the built-in credit follows the deck language.
+  function authorFor(deck, slide) {
+    const a = String(deck.author || '').trim();
+    if (!a || a === DEFAULT_AUTHOR_AR || a === DEFAULT_AUTHOR_EN || a === LEGACY_AUTHOR) {
+      return isAr(deck, slide) ? DEFAULT_AUTHOR_AR : DEFAULT_AUTHOR_EN;
+    }
+    return a;
+  }
 
   const THEMES = {
     'navy-exec': {
@@ -73,7 +85,7 @@
     const ar = isAr(deck, slide);
     const out = [];
     out.push(textEl({
-      x: M, y: H - 0.62, w: 6.2, h: 0.3, text: String(deck.author || DEFAULT_AUTHOR), size: 10.5, color: t.muted, singleLine: true,
+      x: M, y: H - 0.62, w: 6.2, h: 0.3, text: authorFor(deck, slide), size: 10.5, color: t.muted, singleLine: true,
       font: bodyFont(deck, slide), align: ar ? 'right' : 'left',
     }));
     out.push(textEl({
@@ -116,8 +128,8 @@
         x: M, y: 4.25, w: W - 2 * M - 1.0, h: 1.2, text: slide.subtitle, field: 'subtitle', size: 20,
         color: t.muted, font: bodyFont(deck, slide), align: ar ? 'right' : 'left', lineSpacing: 1.3, fit: 'shrink',
       }));
-      if (slide.meta || deck.author || DEFAULT_AUTHOR) els.push(textEl({
-        x: M, y: H - 1.35, w: W - 2 * M, h: 0.5, text: slide.meta || deck.author || DEFAULT_AUTHOR, field: 'meta', size: 13,
+      els.push(textEl({
+        x: M, y: H - 1.35, w: W - 2 * M, h: 0.5, text: slide.meta || authorFor(deck, slide), field: 'meta', size: 13,
         color: t.muted, font: bodyFont(deck, slide), align: ar ? 'right' : 'left',
       }));
       return els;
@@ -352,7 +364,7 @@
     return issues;
   }
 
-  const API = { W: W, H: H, M: M, DEFAULT_AUTHOR: DEFAULT_AUTHOR, THEMES: THEMES, LAYOUTS: LAYOUT_IDS, buildDeck: buildDeck, buildSlide: buildSlide, newSlide: newSlide, emptyDeck: emptyDeck, checkDeck: checkDeck, theme: T, isAr: isAr, headingFont: headingFont, bodyFont: bodyFont };
+  const API = { W: W, H: H, M: M, DEFAULT_AUTHOR: DEFAULT_AUTHOR, DEFAULT_AUTHOR_AR: DEFAULT_AUTHOR_AR, DEFAULT_AUTHOR_EN: DEFAULT_AUTHOR_EN, authorFor: authorFor, THEMES: THEMES, LAYOUTS: LAYOUT_IDS, buildDeck: buildDeck, buildSlide: buildSlide, newSlide: newSlide, emptyDeck: emptyDeck, checkDeck: checkDeck, theme: T, isAr: isAr, headingFont: headingFont, bodyFont: bodyFont };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.StudioDeck = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

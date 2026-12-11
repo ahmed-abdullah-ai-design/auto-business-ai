@@ -270,7 +270,7 @@
     ins.innerHTML = '';
     const add = (html) => { const d = document.createElement('div'); d.className = 'sec'; d.innerHTML = html; ins.appendChild(d); return d; };
 
-    add('<h3>الاسم على العرض</h3><p class="hint">بيظهر على الغلاف وفي أسفل كل شريحة.</p><label>المدرب / صاحب العرض<input type="text" id="i-author" value="' + esc(S.deck.author || D.DEFAULT_AUTHOR) + '"></label>');
+    add('<h3>الاسم على العرض</h3><p class="hint">بيظهر على الغلاف وفي أسفل كل شريحة.</p><label>المدرب / صاحب العرض<input type="text" id="i-author" value="' + esc(D.authorFor(S.deck, S.deck.slides[0])) + '"></label>');
     add('<h3>الشريحة ' + (S.index + 1) + '</h3>' +
       '<label>نوع التخطيط<select id="i-layout">' + D.LAYOUTS.map(function (l) { return '<option value="' + l + '"' + (s.layout === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></label>' +
       '<label>العنوان<textarea id="i-title" rows="2">' + esc(s.title || '') + '</textarea></label>' +
@@ -312,7 +312,7 @@
 
     const on = (id, ev, fn) => { const n = $(id); if (n) n.addEventListener(ev, fn); };
     on('i-author', 'input', function (e) {
-      const prev = S.deck.author || D.DEFAULT_AUTHOR;
+      const prev = D.authorFor(S.deck, S.deck.slides[0]);
       S.deck.author = e.target.value;
       // the cover credit follows the deck credit unless it was customised
       const cover = S.deck.slides[0];
