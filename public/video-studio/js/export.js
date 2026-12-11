@@ -69,16 +69,17 @@ export async function exportVideo({ canvas, W, H, project, tl, mix, quality, onP
 
   const target = new mod.ArrayBufferTarget();
   const cfg = { target, fastStart: 'in-memory' };
+  const withAudio = !!mix;
   if (codec.container === 'mp4') {
     cfg.video = { codec: 'avc', width: W, height: H };
-    cfg.audio = { codec: 'aac', sampleRate: 48000, numberOfChannels: 2 };
+    if (withAudio) cfg.audio = { codec: 'aac', sampleRate: 48000, numberOfChannels: 2 };
   } else {
     cfg.video = { codec: codec.vcodec === 'vp8' ? 'V_VP8' : 'V_VP9', width: W, height: H, frameRate: FPS };
-    cfg.audio = { codec: 'A_OPUS', sampleRate: 48000, numberOfChannels: 2 };
+    if (withAudio) cfg.audio = { codec: 'A_OPUS', sampleRate: 48000, numberOfChannels: 2 };
   }
   const muxer = new mod.Muxer(cfg);
 
-  if (mix && typeof AudioEncoder !== 'undefined') {
+  if (withAudio && typeof AudioEncoder !== 'undefined') {
     await encodeAudioTrack(AudioEncoder, mix, muxer, codec.acodec);
   }
 
