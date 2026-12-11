@@ -372,6 +372,40 @@
     return deck;
   }
 
+  async function importFile(e) {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const note = $('ai-file-note');
+    note.hidden = false; note.textContent = 'جاري قراءة الملف…';
+    try {
+      let text = '';
+      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+        if (!window.loadPdfJs) throw new Error('قارئ PDF لم يُحمَّل');
+        const pdfjs = await window.loadPdfJs();
+        const buf = await f.arrayBuffer();
+        const doc = await pdfjs.getDocument({ data: buf }).promise;
+        const pages = Math.min(doc.numPages, 40);
+        const parts = [];
+        for (let i = 1; i <= pages; i++) {
+          const page = await doc.getPage(i);
+          const content = await page.getTextContent();
+          parts.push(content.items.map(function (it) { return it.str; }).join(' '));
+        }
+        text = parts.join('\n');
+        note.textContent = 'تمت قراءة ' + pages + ' صفحة من ' + doc.numPages + '.';
+      } else {
+        text = await f.text();
+        note.textContent = 'تمت قراءة الملف النصي.';
+      }
+      text = text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' ').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 6000);
+      if (text.length < 20) { note.textContent = 'الملف مفيهوش نص كافي (ممكن يكون صورًا ممسوحة).'; return; }
+      $('ai-topic').value = text;
+      note.textContent += ' النص جاهز في الخانة فوق، عدّله لو محتاج ثم اضغط توليد.';
+    } catch (err) {
+      note.textContent = 'تعذر قراءة الملف: ' + String(err.message || err).slice(0, 120);
+    }
+  }
+
   async function generateDeck() {
     const topic = $('ai-topic').value.trim();
     if (!topic) return;
@@ -506,6 +540,7 @@
     });
     $('btn-ai').addEventListener('click', function () { $('ai-lang').value = S.deck.lang; $('ai-theme').value = S.deck.theme; $('ai-dialog').showModal(); });
     $('ai-cancel').addEventListener('click', function () { $('ai-dialog').close(); });
+    $('ai-file').addEventListener('change', importFile);
     $('ai-form').addEventListener('submit', function (e) { e.preventDefault(); generateDeck(); });
     $('btn-export').addEventListener('click', function (e) { e.stopPropagation(); const m = $('export-menu'); m.hidden = !m.hidden; });
     document.addEventListener('click', function () { $('export-menu').hidden = true; });
