@@ -32,6 +32,24 @@
       accent: 'E8C25A', accent2: '2EC4B6', onAccent: '07132B',
       fontAr: 'Cairo', fontEn: 'Georgia', bodyAr: 'Cairo', bodyEn: 'Arial',
     },
+    marketing: {
+      id: 'marketing', labelAr: 'تسويق ومبيعات', labelEn: 'Marketing & Sales',
+      bg: 'FFF8F2', panel: 'FFFFFF', fg: '1F1A17', muted: '6B6259',
+      accent: 'B3402A', accent2: 'C9A227', onAccent: 'FFFFFF',
+      fontAr: 'Cairo', fontEn: 'Georgia', bodyAr: 'Cairo', bodyEn: 'Arial',
+    },
+    tech: {
+      id: 'tech', labelAr: 'تقنية وذكاء اصطناعي', labelEn: 'Technology & AI',
+      bg: '0B1220', panel: '141E33', fg: 'F2F6FF', muted: '9AA9C6',
+      accent: '3ED0C4', accent2: '6C8CFF', onAccent: '08101C',
+      fontAr: 'Cairo', fontEn: 'Arial', bodyAr: 'Cairo', bodyEn: 'Arial',
+    },
+    luxury: {
+      id: 'luxury', labelAr: 'فاخر', labelEn: 'Luxury & Premium',
+      bg: '111111', panel: '1C1B18', fg: 'F5EFE3', muted: 'B7AC98',
+      accent: 'C8A96B', accent2: '8C7A57', onAccent: '111111',
+      fontAr: 'Cairo', fontEn: 'Georgia', bodyAr: 'Cairo', bodyEn: 'Georgia',
+    },
   };
 
   const T = (deck) => THEMES[deck.theme] || THEMES['navy-exec'];

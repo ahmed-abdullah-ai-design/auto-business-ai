@@ -98,6 +98,8 @@ function sanitizeDeck(d, lang, topic) {
     if (o.layout === 'quote' && o.subtitle && topic && String(topic).indexOf(o.subtitle) === -1) delete o.subtitle;
     // drop obvious placeholders the model leaves behind
     if (o.meta && /(اسمك|جهتك|اسم الشركة|your name|company name|your company)/i.test(o.meta)) delete o.meta;
+    // a bare 'اسم المدرب / اسم المتحدث / اسم الجهة' is a placeholder, not a credit
+    if (o.meta && /^\s*(اسم|الاسم)\s*(المدرب|المتحدث|المؤلف|الجهة|الشركة|الفريق)?\s*$/i.test(o.meta)) delete o.meta;
     // never ship an invented contact: meta on cover/closing only if the user's text had it
     if (o.meta && topic && String(topic).indexOf(o.meta) === -1 && /(@|www\.|https?:|\+?\d{6,})/.test(o.meta)) delete o.meta;
     // a stats slide whose values are all placeholders reads as broken: turn it into bullets
