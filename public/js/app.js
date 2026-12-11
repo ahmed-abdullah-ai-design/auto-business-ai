@@ -139,6 +139,7 @@ function renderNav() {
     items.push(`<a href="#/dash" data-r="dash"><i class="ni">🏠</i><span>${t('dashboard')}</span></a>`);
     items.push(`<a href="#/wizard" data-r="wizard"><i class="ni">➕</i><span>${state.lang === 'en' ? 'New project' : 'مشروع جديد'}</span></a>`);
     items.push(`<a href="#/tools" data-r="tools"><i class="ni">🛠️</i><span>${t('tools')}</span></a>`);
+    items.push(`<a href="/video-studio/" data-r="video-studio"><i class="ni">🎬</i><span>${state.lang === 'en' ? 'Video studio' : 'استوديو الفيديو'}</span></a>`);
     items.push(`<a href="#/advisor" data-r="advisor"><i class="ni">🧠</i><span>${t('advisor')}</span></a>`);
     items.push(`<a href="#/projects" data-r="projects"><i class="ni">📁</i><span>${t('my_projects')}</span></a>`);
     items.push(`<button type="button" class="more-btn" onclick="document.body.classList.toggle('more-open')">⋯ ${state.lang === 'en' ? 'More' : 'المزيد'}</button><div class="nav-more">`);

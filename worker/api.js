@@ -1236,6 +1236,65 @@ export async function handleApi(request, env) {
     return json({ error: 'not_found' }, 404);
   }
 
+  // ---- AI Video Studio: script, storyboard and voice-over ----
+  // The provider key stays here; the browser never sees it.
+  if (path === '/api/studio/health' && method === 'POST') {
+    let cfg = { providers: [] };
+    try { cfg = await aiw.aiConfig(db, env); } catch (e) {}
+    const p = (cfg.providers || [])[0];
+    const groq = (cfg.providers || []).some(x => /groq\.com/.test(x.baseUrl || ''));
+    return json({ ok: !!(user && p), auth: !!user, ai: !!p, tts: groq, models: (cfg.providers || []).map(x => x.model), error: !user ? 'auth_required' : (p ? '' : 'no_provider') });
+  }
+
+  if (path === '/api/studio/script' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    if (await rateLimitedDb(db, `st:${user.id}`, 60000, 20)) return json({ error: 'rate_limited' }, 429);
+    const body = await readBody();
+    const raw = Array.isArray(body.messages) ? body.messages.slice(0, 6) : null;
+    if (!raw || !raw.length) return json({ error: 'no_messages' }, 400);
+    const messages = raw.map(m => ({ role: m.role === 'system' ? 'system' : 'user', content: String(m.content || '').slice(0, 12000) }));
+    if (body.json) messages.push({ role: 'system', content: 'Return only a single valid JSON object. No markdown fences, no commentary, no text before or after the JSON.' });
+    let cfg;
+    try { cfg = await aiw.aiConfig(db, env); } catch (e) { return json({ error: 'ai_config_error' }, 503); }
+    if (!(cfg.providers || []).length) return json({ error: 'ai_not_configured' }, 503);
+    try {
+      const text = await aiw.chat(cfg, messages, { maxTokens: Math.min(4000, Number(body.max_tokens) || 3000) });
+      if (!text) return json({ error: 'empty' }, 502);
+      return json({ ok: true, text, engine: cfg.providers[0].name });
+    } catch (e) {
+      return json({ error: 'llm_failed', detail: String(e.message || e).slice(0, 200) }, 502);
+    }
+  }
+
+  if (path === '/api/studio/voice' && method === 'POST') {
+    if (!user) return json({ error: 'auth_required' }, 401);
+    if (await rateLimitedDb(db, `sv:${user.id}`, 60000, 80)) return json({ error: 'rate_limited' }, 429);
+    const body = await readBody();
+    const text = String(body.text || '').trim().slice(0, 200);
+    if (!text) return json({ error: 'empty' }, 400);
+    let cfg;
+    try { cfg = await aiw.aiConfig(db, env); } catch (e) { return json({ error: 'ai_config_error' }, 503); }
+    const p = (cfg.providers || []).find(x => /groq\.com/.test(x.baseUrl || ''));
+    if (!p) return json({ error: 'tts_not_configured' }, 503);
+    const modelId = body.model === 'canopylabs/orpheus-v1-english' ? 'canopylabs/orpheus-v1-english' : 'canopylabs/orpheus-arabic-saudi';
+    const voice = /^[a-z]{3,20}$/.test(String(body.voice || '')) ? String(body.voice) : 'fahad';
+    try {
+      const r = await fetch('https://api.groq.com/openai/v1/audio/speech', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + p.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: modelId, input: text, voice, response_format: 'wav' }),
+      });
+      if (!r.ok) {
+        const d = await r.text().catch(() => '');
+        return json({ error: 'tts_failed', detail: d.slice(0, 200) }, 502);
+      }
+      const buf = await r.arrayBuffer();
+      return new Response(buf, { status: 200, headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' } });
+    } catch (e) {
+      return json({ error: 'tts_error', detail: String(e.message || e).slice(0, 200) }, 502);
+    }
+  }
+
   if (path === '/api/health' && method === 'GET') {
     return json({ ok: true, ai: await aiw.aiEnabled(db, env), ts: new Date().toISOString() });
   }
