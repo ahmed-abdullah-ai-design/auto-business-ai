@@ -4,6 +4,7 @@ const state = { lang: localStorage.getItem('ab_lang') || 'ar', user: null, catal
 const STR = {
   ar: {
     tagline: 'فكّر. خطّط. أدر. انطلق.',
+    skip_link: 'تخطَّ إلى المحتوى', footer_tools: 'الأدوات المجانية', footer_services: 'الخدمات', footer_pricing: 'الأسعار', footer_account: 'الاشتراك', footer_privacy: 'الخصوصية', footer_terms: 'الشروط',
     login: 'تسجيل الدخول', register: 'إنشاء حساب', logout: 'خروج', dashboard: 'لوحة التحكم', tools: 'الأدوات', pricing: 'الباقات', support: 'الدعم', admin: 'الإدارة',
     hero_title_1: 'فكّر. خطّط.', hero_title_2: 'أدر.', hero_title_3: 'انطلق.',
     hero_sub: 'إدارة ذكية لمشروعك: خطة وهوية وتسويق وأدوات جاهزة للتنفيذ، بالعربية والإنجليزية.',
@@ -53,6 +54,7 @@ const STR = {
   },
   en: {
     tagline: 'Think. Plan. Manage. Launch.',
+    skip_link: 'Skip to content', footer_tools: 'Free tools', footer_services: 'Services', footer_pricing: 'Pricing', footer_account: 'Subscription', footer_privacy: 'Privacy', footer_terms: 'Terms',
     login: 'Log in', register: 'Sign up', logout: 'Log out', dashboard: 'Dashboard', tools: 'Tools', pricing: 'Pricing', support: 'Support', admin: 'Admin',
     hero_title_1: 'Think. Plan.', hero_title_2: 'Manage.', hero_title_3: 'Launch.',
     hero_sub: 'Smart management for your business: plan, brand, marketing and ready-to-use tools, in Arabic and English.',
@@ -102,6 +104,14 @@ const STR = {
   }
 };
 const t = (k) => (STR[state.lang] && STR[state.lang][k]) || k;
+
+// Fill static markup that carries data-i18n (footer links, skip link) in the current language.
+function applyStaticI18n() {
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const v = t(el.dataset.i18n);
+    if (v && v !== el.dataset.i18n) el.textContent = v;
+  });
+}
 
 async function api(path, opts = {}) {
   const res = await fetch('/api' + path, {

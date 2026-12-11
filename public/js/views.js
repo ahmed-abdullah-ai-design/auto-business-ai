@@ -844,6 +844,7 @@ const routes = {
 
 async function render() {
   renderNav();
+  applyStaticI18n();
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   const route = parts[0] || '';
   const arg = parts[1];
