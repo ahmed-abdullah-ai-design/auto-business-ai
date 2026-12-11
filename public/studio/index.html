@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>استوديو الفيديو بالذكاء الاصطناعي | أحمد ديجيتال</title>
+<meta name="description" content="استوديو إنتاج فيديو: سيناريو ومشاهد وستوري بورد بالذكاء الاصطناعي، تعليق صوتي عربي، ترجمة، وتصدير فيديو كامل. كل زر شغال أو بيقولك بالصراحة إيه الناقص.">
+<meta name="theme-color" content="#0A1F44">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230A1F44'/%3E%3Cpath d='M24 18l22 14-22 14z' fill='%23E9B949'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/studio.css">
+</head>
+<body>
+<a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0A1F44"/><path d="M24 18l22 14-22 14z" fill="#E9B949"/></svg>
+    <div class="bt"><b>استوديو الفيديو</b><i>أحمد ديجيتال · AI Video Studio</i></div>
+  </div>
+  <nav class="steps" id="steps" aria-label="خطوات الإنتاج">
+    <button class="step is-on" data-step="1"><span>1</span> الفكرة</button>
+    <button class="step" data-step="2"><span>2</span> السيناريو</button>
+    <button class="step" data-step="3"><span>3</span> الصوت والترجمة</button>
+    <button class="step" data-step="4"><span>4</span> التصدير</button>
+  </nav>
+  <div class="top-actions">
+    <button class="btn ghost sm" id="btn-caps">الخدمات المتصلة</button>
+  </div>
+</header>
+
+<div class="engine-bar" id="engine-bar" role="status"></div>
+
+<main id="main">
+
+  <!-- ============ STEP 1: IDEA ============ -->
+  <section class="panel is-on" id="panel-1">
+    <div class="grid-2">
+      <div class="card">
+        <h2>فكرة الفيديو</h2>
+        <label class="fld">
+          <span>اكتب فكرتك بجملة أو جملتين</span>
+          <textarea id="idea" rows="4" placeholder="مثال: فيديو 45 ثانية يشرح لصاحب مشروع صغير إزاي يستخدم الذكاء الاصطناعي يكتب إعلاناته بنفسه، مع مثال قبل وبعد."></textarea>
+        </label>
+        <div class="row">
+          <label class="fld">
+            <span>نوع المحتوى</span>
+            <select id="ctype"></select>
+          </label>
+          <label class="fld">
+            <span>لغة الفيديو</span>
+            <select id="lang">
+              <option value="ar">العربية</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label class="fld">
+            <span>الأسلوب البصري</span>
+            <select id="style"></select>
+          </label>
+          <label class="fld">
+            <span>المدة المستهدفة</span>
+            <select id="dur">
+              <option value="15">15 ثانية</option>
+              <option value="30" selected>30 ثانية</option>
+              <option value="45">45 ثانية</option>
+              <option value="60">دقيقة واحدة</option>
+              <option value="90">دقيقة ونصف</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label class="fld">
+            <span>المقاس</span>
+            <select id="aspect">
+              <option value="16:9" selected>16:9 — يوتيوب طويل</option>
+              <option value="9:16">9:16 — شورتس / ريلز / تيك توك</option>
+              <option value="1:1">1:1 — مربع</option>
+            </select>
+          </label>
+          <label class="fld">
+            <span>الصوت</span>
+            <select id="voice"></select>
+          </label>
+        </div>
+        <div class="row">
+          <label class="fld">
+            <span>الجودة</span>
+            <select id="quality">
+              <option value="1080">1080p — الموصى بها</option>
+              <option value="720">720p — أسرع</option>
+            </select>
+          </label>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="btn-script">اكتب السيناريو والمشاهد</button>
+          <span class="hint" id="script-hint"></span>
+        </div>
+      </div>
+
+      <aside class="card side">
+        <h3>إيه اللي هيحصل</h3>
+        <ol class="flow">
+          <li><b>سيناريو حقيقي</b> بمحرك ذكاء اصطناعي: افتتاحية في أول 3 ثواني، مشاهد، تعليق، خاتمة.</li>
+          <li><b>ستوري بورد</b> لكل مشهد: وصف بصري، نوع اللقطة، حركة الكاميرا، الإضاءة.</li>
+          <li><b>تعليق صوتي</b> بصوت عربي طبيعي، وترجمة مزامنة مع الصوت.</li>
+          <li><b>فيديو كامل</b> بمقاسك، بحركة وانتقالات، وتصدير ملف جاهز للنشر.</li>
+        </ol>
+        <div class="honest" id="honest-1"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ STEP 2: SCRIPT ============ -->
+  <section class="panel" id="panel-2">
+    <div class="card">
+      <div class="head-row">
+        <h2>السيناريو والمشاهد</h2>
+        <div class="mini-actions">
+          <button class="btn ghost sm" id="btn-back-1">رجوع للفكرة</button>
+          <button class="btn primary sm" id="btn-to-voice">التالي: الصوت</button>
+        </div>
+      </div>
+      <div class="title-edit">
+        <label class="fld"><span>عنوان الفيديو</span><input id="vtitle" type="text"></label>
+        <label class="fld"><span>الافتتاحية (أول 3 ثواني)</span><input id="vhook" type="text"></label>
+        <label class="fld"><span>الخاتمة / الدعوة للتفاعل</span><input id="vcta" type="text"></label>
+      </div>
+      <div id="scenes" class="scenes"></div>
+      <div class="actions">
+        <button class="btn ghost" id="btn-add-scene">+ مشهد</button>
+        <span class="hint" id="scenes-sum">—</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ STEP 3: VOICE ============ -->
+  <section class="panel" id="panel-3">
+    <div class="grid-2">
+      <div class="card">
+        <div class="head-row">
+          <h2>التعليق الصوتي</h2>
+          <div class="mini-actions">
+            <button class="btn ghost sm" id="btn-back-2">رجوع للسيناريو</button>
+            <button class="btn primary sm" id="btn-to-export">التالي: التصدير</button>
+          </div>
+        </div>
+        <p class="muted" id="voice-note">التعليق الصوتي بيتولد مشهد بمشهد من نفس النص المكتوب، وبعد كده مدة كل مشهد بتتظبط على طول الصوت الحقيقي.</p>
+        <div class="actions">
+          <button class="btn primary" id="btn-voice">توليد التعليق الصوتي</button>
+          <button class="btn ghost" id="btn-play">▶ اسمع</button>
+          <button class="btn ghost" id="btn-stop" disabled>■ وقف</button>
+        </div>
+        <div class="vlist" id="vlist"></div>
+      </div>
+      <aside class="card side">
+        <h3>الترجمة</h3>
+        <p class="muted">الترجمة بتتولد من نفس نص التعليق، ومقسمة على المدة الحقيقية لكل مشهد، وبتتحرق في الفيديو وكمان بتنزل ملف SRT لوحده.</p>
+        <div class="actions">
+          <button class="btn ghost sm" id="btn-srt">تنزيل ملف SRT</button>
+        </div>
+        <div class="srt-preview" id="srt-preview"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ STEP 4: EXPORT ============ -->
+  <section class="panel" id="panel-4">
+    <div class="grid-2">
+      <div class="card">
+        <div class="head-row">
+          <h2>المعاينة والتصدير</h2>
+          <div class="mini-actions">
+            <button class="btn ghost sm" id="btn-back-3">رجوع للصوت</button>
+          </div>
+        </div>
+        <div class="stage-wrap"><canvas id="stage"></canvas></div>
+        <div class="scrub">
+          <button class="btn ghost sm" id="btn-prev-play">▶ معاينة</button>
+          <input type="range" id="scrub" min="0" max="1000" value="0">
+          <span class="mono" id="tcode">00:00.0 / 00:00.0</span>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="btn-export">تصدير الفيديو</button>
+          <span class="hint" id="export-hint"></span>
+        </div>
+        <div class="bar" id="export-bar"><i></i></div>
+        <div id="export-done" class="done"></div>
+      </div>
+      <aside class="card side">
+        <h3>الستوري بورد</h3>
+        <div class="board" id="board"></div>
+        <div class="honest" id="honest-4"></div>
+      </aside>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <span>استوديو الفيديو · أحمد ديجيتال</span>
+  <span class="muted" id="foot-engine"></span>
+</footer>
+
+<!-- modals -->
+<div class="modal" id="modal-caps" hidden>
+  <div class="modal-card wide">
+    <h3>إيه اللي متصل فعلاً وإيه اللي لسه محتاج خدمة مدفوعة</h3>
+    <p class="muted">دي الحقيقة كاملة، من غير تجميل. اللي مكتوب "غير متصل" مش شغال في الاستوديو، ومكتوب جنبه الخدمة وسعرها لو قررت توصله.</p>
+    <div id="caps-list"></div>
+    <div class="actions"><button class="btn ghost" id="btn-caps-close">إغلاق</button></div>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
