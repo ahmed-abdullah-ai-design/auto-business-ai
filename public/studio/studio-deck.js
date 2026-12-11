@@ -53,7 +53,7 @@
     const ar = isAr(deck, slide);
     const out = [];
     out.push(textEl({
-      x: M, y: H - 0.62, w: 5.0, h: 0.32, text: deck.title || '', size: 10.5, color: t.muted,
+      x: M, y: H - 0.62, w: 5.6, h: 0.3, text: (String(deck.title || '').length > 42 ? String(deck.title).slice(0, 41) + '\u2026' : String(deck.title || '')), size: 10.5, color: t.muted, singleLine: true,
       font: bodyFont(deck, slide), align: ar ? 'right' : 'left',
     }));
     out.push(textEl({
@@ -213,7 +213,7 @@
       els.push({
         type: 'table', x: M, y: 2.2, w: W - 2 * M, h: 4.2, head: tb.head || [], rows: (tb.rows || []).slice(0, 8),
         font: bodyFont(deck, slide), size: (tb.rows || []).length > 5 ? 12.5 : 14.5, color: t.fg, headColor: t.onAccent,
-        headFill: t.accent, border: t.muted, align: ar ? 'right' : 'left', rtl: ar,
+        headFill: t.accent, border: t.muted, align: ar ? 'right' : 'left', rtl: ar, bg: t.bg, panel: t.panel,
       });
       els.push.apply(els, footer(deck, slide, ctx.index, ctx.total));
       return els;

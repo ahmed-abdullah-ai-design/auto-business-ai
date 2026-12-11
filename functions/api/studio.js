@@ -37,6 +37,7 @@ function promptDeck(o) {
 - لا تختلق أرقامًا أو إحصاءات أو شهادات أو مصادر. لو محتاج رقم والمستخدم لم يقدمه، استخدم صياغة نوعية بدون رقم.
 - في شرائح stats استخدم أرقامًا قدمها المستخدم فقط، وإلا فاستخدم رموزًا مثل "—" مع وصف.
 - اكتب notes لكل شريحة محتوى: نقطة أو جملتان للمتحدث.
+- لا تنسب أي عبارة لشخص أو جهة. لو استخدمت شريحة quote فلتكن جملة مبدأ من صلب المحتوى، وبدون subtitle ينسبها لخبير أو مصدر.
 - المحتوى عربي فصيح واضح، بلا حشو.`
     : `Strict rules:
 - Return JSON only, no prose, no \`\`\` fences.
@@ -79,7 +80,7 @@ function extractJson(text) {
   try { return JSON.parse(t.replace(/,\s*([}\]])/g, '$1')); } catch (e) { return null; }
 }
 
-function sanitizeDeck(d, lang) {
+function sanitizeDeck(d, lang, topic) {
   if (!d || typeof d !== 'object' || !Array.isArray(d.slides)) return null;
   const out = { title: String(d.title || (lang === 'ar' ? 'عرض' : 'Deck')).slice(0, 160), lang: lang, slides: [] };
   d.slides.slice(0, 14).forEach(function (s, i) {
@@ -93,6 +94,22 @@ function sanitizeDeck(d, lang) {
     if (Array.isArray(s.stats)) o.stats = s.stats.slice(0, 3).map(function (x) { return { value: String((x && x.value) || '').slice(0, 24), label: String((x && x.label) || '').slice(0, 120) }; });
     if (s.table && Array.isArray(s.table.head)) o.table = { head: s.table.head.slice(0, 6).map(String), rows: (s.table.rows || []).slice(0, 8).map(function (r) { return (r || []).slice(0, 6).map(String); }) };
     if (s.chart && Array.isArray(s.chart.values)) o.chart = { kind: ['bar', 'line', 'pie', 'doughnut'].indexOf(s.chart.kind) !== -1 ? s.chart.kind : 'bar', labels: (s.chart.labels || []).map(String).slice(0, 12), values: s.chart.values.map(Number).slice(0, 12), title: String(s.chart.title || '').slice(0, 120) };
+    // no invented attribution: a quote slide keeps its subtitle only if the user's text had it
+    if (o.layout === 'quote' && o.subtitle && topic && String(topic).indexOf(o.subtitle) === -1) delete o.subtitle;
+    // drop obvious placeholders the model leaves behind
+    if (o.meta && /(اسمك|جهتك|اسم الشركة|your name|company name|your company)/i.test(o.meta)) delete o.meta;
+    // never ship an invented contact: meta on cover/closing only if the user's text had it
+    if (o.meta && topic && String(topic).indexOf(o.meta) === -1 && /(@|www\.|https?:|\+?\d{6,})/.test(o.meta)) delete o.meta;
+    // a stats slide whose values are all placeholders reads as broken: turn it into bullets
+    if (o.layout === 'stats') {
+      const vals = (o.stats || []).map(function (x) { return String(x.value || '').trim(); });
+      const real = vals.filter(function (v) { return v && !/^[\u2014\u2013\-\u2015\u2212\s]*$/.test(v) && !/^(n\/?a|—|-)$/i.test(v); });
+      if (!real.length && (o.stats || []).length) {
+        o.layout = 'bullets';
+        o.bullets = o.stats.map(function (x) { return String(x.label || '').trim(); }).filter(Boolean).slice(0, 6);
+        delete o.stats;
+      }
+    }
     out.slides.push(o);
   });
   if (!out.slides.length) return null;
@@ -126,7 +143,7 @@ export async function onRequestPost(context) {
     try {
       const text = await chat(cfg, promptDeck({ topic, audience: String(body.audience || '').slice(0, 300), count, lang }), { maxTokens: 3000, plain: false });
       const parsed = extractJson(text);
-      const deck = sanitizeDeck(parsed, lang);
+      const deck = sanitizeDeck(parsed, lang, topic);
       if (!deck) return json({ ok: false, error: 'ai_bad_output' }, 502);
       return json({ ok: true, model: provider, deck: deck });
     } catch (e) {

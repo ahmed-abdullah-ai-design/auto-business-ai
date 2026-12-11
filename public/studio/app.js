@@ -55,12 +55,12 @@
       n.style.fontFamily = e.font + ',Arial,sans-serif';
       n.style.color = hx(e.color);
       n.style.textAlign = e.align;
-      n.style.alignItems = e.valign === 'middle' ? 'center' : 'flex-start';
       const lines = (e.items || []).map(function (it) { return (e.bullet || '\u2022') + '  ' + it; }).join('\n');
-      n.innerHTML = '<span style="line-height:' + (e.lineSpacing || 1.25) + ';font-size:' + (e.size * 4 / 3) + 'px"></span>';
+      n.innerHTML = '<span style="display:block;width:100%;line-height:' + (e.lineSpacing || 1.25) + ';font-size:' + (e.size * 4 / 3) + 'px"></span>';
       const sp = n.firstChild; sp.textContent = lines;
       if (editable) makeEditable(n, e, true);
       fitText(n, sp);
+      centerBox(n, sp, e);
       return n;
     }
     n.className += ' txt';
@@ -70,12 +70,19 @@
     n.style.color = hx(e.color);
     n.style.textAlign = e.align;
     n.style.fontWeight = e.bold ? '800' : '400';
-    n.style.alignItems = e.valign === 'middle' ? 'center' : 'flex-start';
-    n.innerHTML = '<span></span>';
+    n.innerHTML = '<span style="display:block;width:100%"></span>';
     n.firstChild.textContent = e.text == null ? '' : e.text;
     if (editable && e.field) makeEditable(n, e, false);
     fitText(n, n.firstChild);
+    centerBox(n, n.firstChild, e);
     return n;
+  }
+
+  function centerBox(box, span, e) {
+    if (e.valign !== 'middle') return;
+    const h = box.clientHeight - (parseFloat(box.style.paddingTop) || 0);
+    const pad = Math.max(0, (h - span.offsetHeight) / 2);
+    box.style.paddingTop = pad + 'px';
   }
 
   function fitText(box, span) {
@@ -220,7 +227,9 @@
     wrap.innerHTML = '';
     wrap.appendChild(slideNode(S.deck, s, S.index, true));
     fitCanvas();
-    $('slide-counter').textContent = (S.index + 1) + ' / ' + S.deck.slides.length;
+    const counter = $('slide-counter');
+    counter.setAttribute('dir', 'ltr');
+    counter.textContent = (S.index + 1) + ' / ' + S.deck.slides.length;
     scheduleQA();
   }
 
@@ -415,24 +424,18 @@
     }).catch(function (e) { toast('فشل التصدير: ' + e.message, true); });
   }
 
-  function offscreen(node) {
-    const holder = document.createElement('div');
-    holder.style.cssText = 'position:fixed;left:-20000px;top:0;width:' + SW + 'px;height:' + SH + 'px;';
-    holder.appendChild(node);
-    document.body.appendChild(holder);
-    return holder;
-  }
-
-  async function slideCanvas(i) {
-    const node = slideNode(S.deck, S.deck.slides[i], i, false);
-    const holder = offscreen(node);
-    try {
-      return await html2canvas(node, { width: SW, height: SH, scale: 2, backgroundColor: null, useCORS: true, logging: false });
-    } finally { holder.remove(); }
+  async function slideCanvas(i, scale) {
+    const k = scale || 2;
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(SW * k); cv.height = Math.round(SH * k);
+    const ctx = cv.getContext('2d');
+    if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
+    await window.StudioCanvas.drawSlide(ctx, S.deck, S.deck.slides[i], i, S.deck.slides.length, k);
+    return cv;
   }
 
   async function exportPdf() {
-    if (!window.jspdf || !window.html2canvas) { toast('مكتبة PDF لم تُحمَّل.', true); return; }
+    if (!window.jspdf || !window.StudioCanvas) { toast('مكتبة PDF لم تُحمَّل.', true); return; }
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ orientation: 'landscape', unit: 'in', format: [D.W, D.H], compress: true });
     for (let i = 0; i < S.deck.slides.length; i++) {
