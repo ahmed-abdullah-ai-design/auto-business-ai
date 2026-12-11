@@ -5,7 +5,7 @@ import { drawFrame } from './render.js';
 
 const FPS = 30;
 
-async function pickVideoCodec(W, H) {
+async function pickVideoCodec(W, H, needAudio) {
   const cands = [
     { name: 'mp4', container: 'mp4', vcodec: 'avc1.4d0034', acodec: 'mp4a.40.2', ext: 'mp4', mime: 'video/mp4' },
     { name: 'webm', container: 'webm', vcodec: 'vp09.00.10.08', acodec: 'opus', ext: 'webm', mime: 'video/webm' },
@@ -16,7 +16,7 @@ async function pickVideoCodec(W, H) {
     try {
       const v = await VideoEncoder.isConfigSupported({ codec: c.vcodec, width: W, height: H, bitrate: 12_000_000, framerate: FPS });
       if (!v.supported) continue;
-      if (typeof AudioEncoder !== 'undefined') {
+      if (needAudio && typeof AudioEncoder !== 'undefined') {
         const a = await AudioEncoder.isConfigSupported({ codec: c.acodec, sampleRate: 48000, numberOfChannels: 2, bitrate: 128000 });
         if (!a.supported) continue;
       }
@@ -59,7 +59,7 @@ async function encodeAudioTrack(AudioEncoderCls, mix, muxer, codec) {
 export async function exportVideo({ canvas, W, H, project, tl, mix, quality, onProgress }) {
   const total = tl.total;
   const frames = Math.max(1, Math.ceil(total * FPS));
-  const codec = await pickVideoCodec(W, H);
+  const codec = await pickVideoCodec(W, H, !!mix);
 
   if (!codec) return await exportWithMediaRecorder({ canvas, W, H, project, tl, mix, onProgress });
 
