@@ -270,6 +270,7 @@
     ins.innerHTML = '';
     const add = (html) => { const d = document.createElement('div'); d.className = 'sec'; d.innerHTML = html; ins.appendChild(d); return d; };
 
+    add('<h3>الاسم على العرض</h3><p class="hint">بيظهر على الغلاف وفي أسفل كل شريحة.</p><label>المدرب / صاحب العرض<input type="text" id="i-author" value="' + esc(S.deck.author || D.DEFAULT_AUTHOR) + '"></label>');
     add('<h3>الشريحة ' + (S.index + 1) + '</h3>' +
       '<label>نوع التخطيط<select id="i-layout">' + D.LAYOUTS.map(function (l) { return '<option value="' + l + '"' + (s.layout === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></label>' +
       '<label>العنوان<textarea id="i-title" rows="2">' + esc(s.title || '') + '</textarea></label>' +
@@ -310,6 +311,14 @@
     add('<h3>الذكاء الاصطناعي</h3><button class="btn sm" id="i-redesign" type="button" style="background:#F5F6F9;color:#101828;border-color:#E3E6EC">إعادة تصميم هذه الشريحة</button><p class="hint">يعيد كتابة محتوى الشريحة بالذكاء الاصطناعي مع الحفاظ على القالب.</p>');
 
     const on = (id, ev, fn) => { const n = $(id); if (n) n.addEventListener(ev, fn); };
+    on('i-author', 'input', function (e) {
+      const prev = S.deck.author || D.DEFAULT_AUTHOR;
+      S.deck.author = e.target.value;
+      // the cover credit follows the deck credit unless it was customised
+      const cover = S.deck.slides[0];
+      if (cover && (!cover.meta || cover.meta === prev)) cover.meta = e.target.value;
+      save(); renderCanvas();
+    });
     on('i-layout', 'change', function (e) { s.layout = e.target.value; save(); renderAll(); });
     on('i-title', 'input', function (e) { s.title = e.target.value; save(); renderCanvas(); });
     on('i-subtitle', 'input', function (e) { s.subtitle = e.target.value; save(); renderCanvas(); });
@@ -355,7 +364,7 @@
   }
 
   function normalizeDeck(d, lang) {
-    const deck = { title: d.title || (lang === 'ar' ? 'عرض' : 'Deck'), lang: d.lang || lang, theme: d.theme || S.deck.theme, author: d.author || '', slides: [] };
+    const deck = { title: d.title || (lang === 'ar' ? 'عرض' : 'Deck'), lang: d.lang || lang, theme: d.theme || S.deck.theme, author: d.author || D.DEFAULT_AUTHOR, slides: [] };
     (d.slides || []).forEach(function (s, i) {
       if (!s || typeof s !== 'object') return;
       const layout = D.LAYOUTS.indexOf(s.layout) !== -1 ? s.layout : (i === 0 ? 'cover' : 'bullets');
