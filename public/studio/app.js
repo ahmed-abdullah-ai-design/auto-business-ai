@@ -239,7 +239,7 @@
     const scale = Math.min(availW / SW, availH / SH, 1);
     S.scale = scale;
     const c = $('canvas');
-    c.style.transform = 'scale(' + scale + ')';
+    c.style.transform = 'translateX(-50%) scale(' + scale + ')';
     box.style.height = (SH * scale + 28) + 'px';
   }
 

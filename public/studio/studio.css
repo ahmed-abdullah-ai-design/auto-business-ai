@@ -51,8 +51,8 @@ a{color:inherit}
 .stage-bar .spacer{flex:1}
 .stage-bar label{display:flex;align-items:center;gap:6px}
 .stage-bar select{font:inherit;font-size:.8rem;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:#fff}
-.canvas-wrap{position:relative;width:100%;background:#EDEFF3;border-radius:10px;padding:14px;display:flex;justify-content:center;align-items:center;overflow:hidden}
-.canvas{position:relative;width:1280px;height:720px;transform-origin:top center;box-shadow:0 10px 30px rgba(16,24,40,.18);background:#fff}
+.canvas-wrap{position:relative;width:100%;background:#EDEFF3;border-radius:10px;overflow:hidden}
+.canvas{position:absolute;top:14px;left:50%;width:1280px;height:720px;transform-origin:top center;box-shadow:0 10px 30px rgba(16,24,40,.18);background:#fff}
 .canvas .slide{position:absolute;inset:0;overflow:hidden}
 .canvas .el{position:absolute;overflow:hidden}
 .canvas .el.txt{display:block;white-space:pre-wrap;word-break:break-word}
