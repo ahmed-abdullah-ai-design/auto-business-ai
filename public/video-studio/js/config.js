@@ -13,20 +13,16 @@ export const CONTENT_TYPES = [
 
 export const VOICES = {
   ar: [
-    { id: 'fahad', label: 'فهد — صوت رجالي', model: 'canopylabs/orpheus-arabic-saudi' },
-    { id: 'abdullah', label: 'عبدالله — صوت رجالي', model: 'canopylabs/orpheus-arabic-saudi' },
-    { id: 'sultan', label: 'سلطان — صوت رجالي', model: 'canopylabs/orpheus-arabic-saudi' },
-    { id: 'lulwa', label: 'لولوة — صوت نسائي', model: 'canopylabs/orpheus-arabic-saudi' },
-    { id: 'noura', label: 'نورة — صوت نسائي', model: 'canopylabs/orpheus-arabic-saudi' },
-    { id: 'aisha', label: 'عايشة — صوت نسائي', model: 'canopylabs/orpheus-arabic-saudi' },
+    { id: 'ar-EG-ShakirNeural', label: 'شاكر — مصري (رجالي)', model: 'edge' },
+    { id: 'ar-EG-SalmaNeural', label: 'سلمى — مصرية (نسائي)', model: 'edge' },
+    { id: 'fahad', label: 'فهد — سعودي (رجالي، Groq)', model: 'canopylabs/orpheus-arabic-saudi' },
+    { id: 'lulwa', label: 'لولوة — سعودية (نسائي، Groq)', model: 'canopylabs/orpheus-arabic-saudi' },
   ],
   en: [
-    { id: 'troy', label: 'Troy — male', model: 'canopylabs/orpheus-v1-english' },
-    { id: 'austin', label: 'Austin — male', model: 'canopylabs/orpheus-v1-english' },
-    { id: 'daniel', label: 'Daniel — male', model: 'canopylabs/orpheus-v1-english' },
-    { id: 'hannah', label: 'Hannah — female', model: 'canopylabs/orpheus-v1-english' },
-    { id: 'autumn', label: 'Autumn — female', model: 'canopylabs/orpheus-v1-english' },
-    { id: 'diana', label: 'Diana — female', model: 'canopylabs/orpheus-v1-english' },
+    { id: 'en-US-GuyNeural', label: 'Guy — English (male)', model: 'edge' },
+    { id: 'en-US-AriaNeural', label: 'Aria — English (female)', model: 'edge' },
+    { id: 'en-GB-SoniaNeural', label: 'Sonia — English UK (female)', model: 'edge' },
+    { id: 'troy', label: 'Troy — English (Groq)', model: 'canopylabs/orpheus-v1-english' },
   ],
 };
 
@@ -41,14 +37,14 @@ export const CAPS = [
   },
   {
     ar: 'التعليق الصوتي',
-    status: 'live', needsKey: true,
-    detail: 'Groq · Orpheus. للعربي: canopylabs/orpheus-arabic-saudi (لهجة سعودية، 6 أصوات)، للإنجليزي: canopylabs/orpheus-v1-english (6 أصوات). حد الطلب 200 حرف، والاستوديو بيقسّم النص تلقائيًا ويجمّع الصوت.',
+    status: 'live', needsKey: false,
+    detail: 'صوت مصري طبيعي من غير أي مفتاح: ar-EG-ShakirNeural و ar-EG-SalmaNeural، وللإنجليزي أصوات Edge كمان. Groq Orpheus موجود كخيار تاني (سعودي/إنجليزي) لو حبيته.',
   },
   {
-    ar: 'تعليق صوتي بلهجة مصرية',
+    ar: 'نسخة مدفوعة ثابتة من الصوت المصري',
     status: 'off', needsKey: false,
     price: 'Azure Speech: ‏$15 لكل مليون حرف، و0.5 مليون حرف neural مجانًا شهريًا',
-    detail: 'مش متصل. الأصوات المصرية عند Azure هي ar-EG-SalmaNeural (أنثى) و ar-EG-ShakirNeural (رجل). Groq مالوش صوت مصري خالص، صوته العربي سعودي بس.',
+    detail: 'مش متصل. الصوت المصري شغال دلوقتي مجانًا من غير مفتاح، لكن الخدمة المجانية غير موثقة وممكن تتغير. Azure بيدي نفس الأصوات (ar-EG-SalmaNeural و ar-EG-ShakirNeural) بشكل تعاقدي لو احتاجنا ثبات.',
   },
   {
     ar: 'الترجمة والملف النصي SRT',

@@ -275,7 +275,7 @@ async function makeVoice() {
   const lang = S.opts.lang;
   const list = VOICES[lang] || VOICES.ar;
   const voice = S.opts.voice || (list[0] && list[0].id);
-  const model = (list.find(v => v.id === voice) || list[0] || {}).model || (lang === 'en' ? 'canopylabs/orpheus-v1-english' : 'canopylabs/orpheus-arabic-saudi');
+  const model = (list.find(v => v.id === voice) || list[0] || {}).model || 'edge';
   let ok = 0;
   for (let i = 0; i < S.project.scenes.length; i++) {
     const st = document.querySelector(`[data-vst="${i}"]`);
