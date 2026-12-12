@@ -269,7 +269,7 @@ export const EGYPTIAN_VOICES = ['ar-EG-ShakirNeural', 'ar-EG-SalmaNeural'];
 
 // The service occasionally ends a turn without audio; retry before giving up.
 export async function synthesize(text, voice, opts = {}) {
-  const attempts = opts.attempts || 3;
+  const attempts = opts.attempts || 5;
   let last = '';
   for (let i = 0; i < attempts; i++) {
     try {
@@ -277,7 +277,7 @@ export async function synthesize(text, voice, opts = {}) {
     } catch (e) {
       last = String((e && e.message) || e).slice(0, 160);
       if (/bad_voice/.test(last)) break;
-      await new Promise((r) => setTimeout(r, 250 + i * 350));
+      await new Promise((r) => setTimeout(r, 400 + i * 500));
     }
   }
   throw new Error(last || 'tts_failed');
