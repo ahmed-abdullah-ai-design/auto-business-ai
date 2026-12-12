@@ -204,7 +204,7 @@ function esc(s) {
 }
 
 // Synthesise one short text (the service caps input at a few thousand characters).
-export async function synthesize(text, voice, { timeoutMs = 25000 } = {}) {
+async function synthesizeOnce(text, voice, { timeoutMs = 20000 } = {}) {
   if (!VOICE_RE.test(voice)) throw new Error('bad_voice');
   // Workers cannot fetch a wss:// URL; a websocket upgrade over https works.
   const url = 'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1'
@@ -265,3 +265,20 @@ export async function synthesize(text, voice, { timeoutMs = 25000 } = {}) {
 }
 
 export const EGYPTIAN_VOICES = ['ar-EG-ShakirNeural', 'ar-EG-SalmaNeural'];
+
+
+// The service occasionally ends a turn without audio; retry before giving up.
+export async function synthesize(text, voice, opts = {}) {
+  const attempts = opts.attempts || 3;
+  let last = '';
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await synthesizeOnce(text, voice, opts);
+    } catch (e) {
+      last = String((e && e.message) || e).slice(0, 160);
+      if (/bad_voice/.test(last)) break;
+      await new Promise((r) => setTimeout(r, 250 + i * 350));
+    }
+  }
+  throw new Error(last || 'tts_failed');
+}
