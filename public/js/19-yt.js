@@ -631,4 +631,7 @@
     }
   }
   try { routes['yt'] = (arg) => route(arg); } catch (e) {}
+  // If this file lands after the first render (slow network on a phone), draw the page now
+  // instead of leaving the 404 the router produced before the route existed.
+  try { if (String(location.hash || '').indexOf('#/yt') === 0) render(); } catch (e) {}
 })();
