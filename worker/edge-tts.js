@@ -226,7 +226,7 @@ export async function synthesize(text, voice, { timeoutMs = 25000 } = {}) {
   let frames = 0;
   const done = new Promise((resolve, reject) => {
     const timer = setTimeout(() => { try { ws.close(); } catch (e) {} reject(new Error('timeout')); }, timeoutMs);
-    ws.addEventListener('message', (ev) => {
+    ws.addEventListener('message', async (ev) => {
       if (typeof ev.data === 'string') {
         notes.push(ev.data.replace(/\r\n/g, '|').slice(0, 160));
         if (ev.data.indexOf('Path:turn.end') >= 0) {
@@ -241,9 +241,12 @@ export async function synthesize(text, voice, { timeoutMs = 25000 } = {}) {
         return;
       }
       frames++;
-      const buf = new Uint8Array(ev.data);
+      let raw = ev.data;
+      if (raw && typeof raw.arrayBuffer === 'function' && !(raw instanceof ArrayBuffer)) raw = await raw.arrayBuffer();
+      const buf = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+      if (buf.length < 2) return;
       const hlen = (buf[0] << 8) | buf[1];
-      const audio = buf.subarray(2 + hlen);
+      const audio = buf.slice(2 + hlen);
       if (audio.length) { chunks.push(audio); total += audio.length; }
     });
     ws.addEventListener('error', (e) => { clearTimeout(timer); reject(new Error('ws_error ' + String((e && e.message) || ''))); });
