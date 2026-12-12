@@ -221,15 +221,17 @@ export async function synthesize(text, voice, { timeoutMs = 25000 } = {}) {
   ws.accept();
 
   const chunks = [];
+  const notes = [];
   let total = 0;
   const done = new Promise((resolve, reject) => {
     const timer = setTimeout(() => { try { ws.close(); } catch (e) {} reject(new Error('timeout')); }, timeoutMs);
     ws.addEventListener('message', (ev) => {
       if (typeof ev.data === 'string') {
+        notes.push(ev.data.replace(/\r\n/g, '|').slice(0, 160));
         if (ev.data.indexOf('Path:turn.end') >= 0) {
           clearTimeout(timer);
           try { ws.close(); } catch (e) {}
-          if (!total) return reject(new Error('empty_audio'));
+          if (!total) return reject(new Error('empty_audio ' + notes.join(' // ').slice(0, 400)));
           const out = new Uint8Array(total);
           let o = 0;
           for (const c of chunks) { out.set(c, o); o += c.length; }
@@ -251,6 +253,7 @@ export async function synthesize(text, voice, { timeoutMs = 25000 } = {}) {
     + JSON.stringify({ context: { synthesis: { audio: { metadataoptions: { sentenceBoundaryEnabled: 'false', wordBoundaryEnabled: 'false' }, outputFormat: 'audio-24khz-48kbitrate-mono-mp3' } } } }));
   const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>"
     + "<voice name='" + voice + "'><prosody pitch='+0Hz' rate='+0%' volume='+0%'>" + esc(text) + '</prosody></voice></speak>';
+  await new Promise((r) => setTimeout(r, 60));
   ws.send('X-RequestId:' + hex32() + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + ts + 'Z\r\nPath:ssml\r\n\r\n' + ssml);
 
   return await done;
