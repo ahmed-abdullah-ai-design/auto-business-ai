@@ -206,7 +206,8 @@ function esc(s) {
 // Synthesise one short text (the service caps input at a few thousand characters).
 export async function synthesize(text, voice, { timeoutMs = 25000 } = {}) {
   if (!VOICE_RE.test(voice)) throw new Error('bad_voice');
-  const url = 'wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1'
+  // Workers cannot fetch a wss:// URL; a websocket upgrade over https works.
+  const url = 'https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1'
     + '?TrustedClientToken=' + TRUSTED_CLIENT_TOKEN
     + '&Sec-MS-GEC=' + secMsGec()
     + '&Sec-MS-GEC-Version=' + SEC_MS_GEC_VERSION
