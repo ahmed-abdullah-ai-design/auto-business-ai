@@ -132,6 +132,38 @@ function setLang(lang) {
   render();
 }
 
+// Keep the bar on one row: whatever does not fit at the current width moves into
+// the existing "المزيد" dropdown instead of wrapping the header into a tall column.
+function collapseNav() {
+  const nav = document.getElementById('nav');
+  if (!nav) return;
+  const more = nav.querySelector('.nav-more');
+  const btn = nav.querySelector('.more-btn');
+  if (!more || !btn) return;
+  if (window.innerWidth <= 760) { btn.style.display = ''; return; } // phone uses the menu button
+  const primary = [...nav.children].filter((el) => el.tagName === 'A');
+  for (const a of primary) more.appendChild(a);
+  const pool = [...more.children];
+  btn.style.display = '';
+  nav.style.overflow = 'hidden';
+  let shown = 0;
+  for (const el of pool) {
+    nav.insertBefore(el, btn);
+    if (nav.scrollWidth > nav.clientWidth + 1) { more.appendChild(el); break; }
+    shown++;
+  }
+  nav.style.overflow = '';
+  if (!more.children.length) btn.style.display = 'none';
+  if (!shown && pool.length) { // never leave the bar with nothing but the button
+    const first = more.firstElementChild;
+    if (first) { nav.insertBefore(first, btn); shown = 1; }
+  }
+  if (!window.__navResize) {
+    window.__navResize = true;
+    window.addEventListener('resize', () => { clearTimeout(window.__navT); window.__navT = setTimeout(collapseNav, 120); });
+  }
+}
+
 function renderNav() {
   const u = state.user;
   const items = [];
@@ -164,6 +196,7 @@ function renderNav() {
     items.push(`<a href="/studio/"><i class="ni">📊</i><span>${state.lang === 'en' ? 'Presentation Studio' : 'استوديو العروض'}</span></a>`);
   }
   document.getElementById('nav').innerHTML = items.join('');
+  collapseNav();
   let mb = document.getElementById('menu-btn');
   if (!mb) { mb = document.createElement('button'); mb.id = 'menu-btn'; mb.type = 'button'; document.getElementById('nav').before(mb);
     mb.onclick = () => document.body.classList.toggle('menu-open');
