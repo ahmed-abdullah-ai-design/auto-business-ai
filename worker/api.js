@@ -8,7 +8,6 @@ import docgen from '../lib/docgen.js';
 import board from '../lib/board.js';
 import skillsLib from '../lib/skills.js';
 import copilot from '../lib/copilot.js';
-import { handleYt } from './yt.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -867,11 +866,6 @@ export async function handleApi(request, env) {
     if (!payment_id || !['paid', 'failed', 'refunded'].includes(status)) return json({ error: 'bad_payload' }, 400);
     await activatePayment(db, Number(payment_id), status, null);
     return json({ ok: true });
-  }
-
-  // ---- YouTube channel operating system (calendar, ideas, production, gates, metrics, reports) ----
-  if (path.startsWith('/api/yt')) {
-    return handleYt({ db, env, user, path, method, url, readBody, json });
   }
 
   // ---- Business Copilot (EDARA 2.0): idea -> 12-section study backed by a computed financial model ----
