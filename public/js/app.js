@@ -377,10 +377,10 @@ function plansHTML() {
       <div class="price">${p.price_monthly === 0 ? t('free') : p.price_monthly + ' EGP'}${p.price_monthly === 0 ? '' : `<span style="font-size:.8rem;color:var(--muted)"> ${t('month')}</span>`}</div>
       ${p.price_annual ? `<div class="muted" style="font-size:.85rem">${p.price_annual} EGP ${t('year')}</div>` : ''}
       <ul>
-        <li>${p.generations_limit < 0 ? '∞' : p.generations_limit} ${t('modes_title')}</li>
-        <li>${p.tools_limit < 0 ? '∞' : p.tools_limit} ${t('tools')}</li>
-        <li>${p.projects_limit < 0 ? '∞' : p.projects_limit} ${t('my_projects')}</li>
-        <li>${p.credits_monthly < 0 ? '∞' : p.credits_monthly} ${t('credits')}</li>
+        <li>${t('modes_title')}: ${p.generations_limit < 0 ? '∞' : p.generations_limit}</li>
+        <li>${t('tools')}: ${p.tools_limit < 0 ? '∞' : p.tools_limit}</li>
+        <li>${t('my_projects')}: ${p.projects_limit < 0 ? '∞' : p.projects_limit}</li>
+        <li>${t('credits')}: ${p.credits_monthly < 0 ? '∞' : p.credits_monthly}</li>
         ${feats.map(f => `<li>${esc(featLabel(f))}</li>`).join('')}
       </ul>
       ${isCurrent ? `<span class="badge gold">${t('current_plan')}</span>` : (p.price_monthly > 0 ? `<button class="btn sm" onclick="subscribe('${p.code}')">${t('choose')}</button>` : '')}
