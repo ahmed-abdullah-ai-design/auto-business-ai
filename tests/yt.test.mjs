@@ -95,6 +95,10 @@ await call('/api/yt/metrics/delete', 'POST', { body: { id: (await call('/api/yt/
 r = await call('/api/yt/report/generate', 'POST', { body: { channel_id: chLong.id, week_start: '2026-12-12' } });
 ok(data(r).body.includes('أقل من 4%'), 'a genuinely low CTR gets the diagnosis line');
 
+console.log('\n== report with no week given (the UI sends none)');
+r = await call('/api/yt/report/generate', 'POST', { body: { channel_id: chLong.id } });
+ok(r.s === 200 && /^\d{4}-\d{2}-\d{2}$/.test(data(r).week_start), 'report defaults to the current week instead of crashing: ' + data(r).week_start);
+
 console.log('\n== 90-day plan');
 r = await call('/api/yt/plan/seed', 'POST', { body: { channel_id: chLong.id } });
 ok(data(r).weeks === 13, '13 weeks seeded for a long-video channel');

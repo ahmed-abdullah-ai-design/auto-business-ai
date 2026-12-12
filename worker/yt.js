@@ -429,7 +429,8 @@ export async function handleYt(ctx) {
   // ---------------- weekly report ----------------
   const buildReport = async (cid, weekStart) => {
     const ch = await db.get('SELECT * FROM yt_channels WHERE id=? AND user_id=?', cid, uid);
-    const ws = weekStartOf(weekStart);
+    const base = /^\d{4}-\d{2}-\d{2}$/.test(String(weekStart || '')) ? String(weekStart) : new Date().toISOString().slice(0, 10);
+    const ws = weekStartOf(base);
     const we = new Date(new Date(ws + 'T00:00:00Z').getTime() + 6 * 86400000).toISOString().slice(0, 10);
     const rows = await db.all('SELECT * FROM yt_metrics WHERE user_id=? AND channel_id=? AND day>=? AND day<=? ORDER BY day', uid, cid, ws, we);
     const vids = await db.all('SELECT * FROM yt_videos WHERE user_id=? AND channel_id=? ORDER BY COALESCE(publish_at,created_at)', uid, cid);

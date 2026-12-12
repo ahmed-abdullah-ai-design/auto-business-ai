@@ -268,6 +268,7 @@
     const GATE = v.kind === 'short' ? SHORT_ITEMS : LONG_ITEMS;
     const BL = [['unsure', L('فيها معلومة مش موثوقة أو مصدرها مجهول', 'Unverified information')], ['copied', L('محتوى منسوخ أو مكرر', 'Copied or duplicated content')], ['clickbait', L('عنوان مضلل', 'Misleading title')], ['thumbbait', L('صورة مصغرة مش مرتبطة بالمحتوى', 'Thumbnail unrelated to content')], ['auto', L('فيديو آلي بلا قيمة', 'Automated video with no value')]];
     const pass = v.kind === 'short' ? 80 : 90;
+    S.chkGate = { items: GATE, pass };
     const liveScore = Math.round(GATE.reduce((a, it) => a + (items[it[0]] ? it[2] : 0), 0));
     const blocked = BL.filter(b => blocks[b[0]]);
     const ok = !blocked.length && liveScore >= pass;
@@ -509,8 +510,20 @@
   window.ytScene = (i, f, v) => { if (S.scenes && S.scenes[i]) S.scenes[i][f] = v; };
   window.ytSceneAdd = () => { S.scenes = (S.scenes || []).concat([{ time: '', text: '' }]); render(); };
   window.ytSceneDel = (i) => { S.scenes = (S.scenes || []).filter((_, j) => j !== i); render(); };
-  window.ytChk = (k, v) => { S.chkItems = S.chkItems || {}; S.chkItems[k] = v; render(); };
-  window.ytBlk = (k, v) => { S.chkBlocks = S.chkBlocks || {}; S.chkBlocks[k] = v; render(); };
+  function paintScore() {
+    const el = document.querySelector('.yt-score');
+    if (!el || !S.chkGate) return;
+    const items = S.chkItems || {}, blocks = S.chkBlocks || {};
+    const score = S.chkGate.items.reduce((a, it) => a + (items[it[0]] ? it[2] : 0), 0);
+    const blocked = BLOCK_KEYS.filter(k => blocks[k]).length;
+    const ok = !blocked && score >= S.chkGate.pass;
+    el.className = 'yt-score ' + (ok ? 'ok' : 'bad');
+    el.querySelector('b').textContent = score;
+    el.querySelector('i').textContent = ok ? L('يسمح بالنشر', 'Publishing allowed') : L('منع النشر', 'Publishing blocked');
+  }
+  const BLOCK_KEYS = ['unsure', 'copied', 'clickbait', 'thumbbait', 'auto'];
+  window.ytChk = (k, v) => { S.chkItems = S.chkItems || {}; S.chkItems[k] = v; paintScore(); };
+  window.ytBlk = (k, v) => { S.chkBlocks = S.chkBlocks || {}; S.chkBlocks[k] = v; paintScore(); };
   window.ytSaveChk = async (id) => {
     const notes = (document.getElementById('chk-notes') || {}).value || '';
     try {
