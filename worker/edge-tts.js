@@ -214,7 +214,7 @@ export async function synthesize(text, voice, { timeoutMs = 25000 } = {}) {
     + '&ConnectionId=' + hex32();
 
   const res = await fetch(url, {
-    headers: { ...BASE_HEADERS, 'Upgrade': 'websocket', 'Sec-WebSocket-Version': '13', 'Cookie': 'muid=' + hex32().toUpperCase() + ';' },
+    headers: { ...BASE_HEADERS, 'Upgrade': 'websocket', 'Sec-WebSocket-Version': '13' },
   });
   const ws = res.webSocket;
   if (!ws) throw new Error('ws_refused_' + res.status);
@@ -223,6 +223,7 @@ export async function synthesize(text, voice, { timeoutMs = 25000 } = {}) {
   const chunks = [];
   const notes = [];
   let total = 0;
+  let frames = 0;
   const done = new Promise((resolve, reject) => {
     const timer = setTimeout(() => { try { ws.close(); } catch (e) {} reject(new Error('timeout')); }, timeoutMs);
     ws.addEventListener('message', (ev) => {
@@ -231,7 +232,7 @@ export async function synthesize(text, voice, { timeoutMs = 25000 } = {}) {
         if (ev.data.indexOf('Path:turn.end') >= 0) {
           clearTimeout(timer);
           try { ws.close(); } catch (e) {}
-          if (!total) return reject(new Error('empty_audio ' + notes.join(' // ').slice(0, 400)));
+          if (!total) return reject(new Error('empty_audio frames=' + frames + ' ' + notes.join(' // ').slice(0, 300)));
           const out = new Uint8Array(total);
           let o = 0;
           for (const c of chunks) { out.set(c, o); o += c.length; }
@@ -239,12 +240,13 @@ export async function synthesize(text, voice, { timeoutMs = 25000 } = {}) {
         }
         return;
       }
+      frames++;
       const buf = new Uint8Array(ev.data);
       const hlen = (buf[0] << 8) | buf[1];
       const audio = buf.subarray(2 + hlen);
       if (audio.length) { chunks.push(audio); total += audio.length; }
     });
-    ws.addEventListener('error', () => { clearTimeout(timer); reject(new Error('ws_error')); });
+    ws.addEventListener('error', (e) => { clearTimeout(timer); reject(new Error('ws_error ' + String((e && e.message) || ''))); });
     ws.addEventListener('close', () => { clearTimeout(timer); reject(new Error('ws_closed')); });
   });
 
