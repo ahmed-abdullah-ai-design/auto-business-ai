@@ -44,7 +44,7 @@ export async function chat(messages, opts = {}) {
 }
 
 // The provider caps one request at 200 characters, so narration is split.
-export function splitForTTS(text, max = 190) {
+export function splitForTTS(text, max = 90) {
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
   if (!clean) return [];
   if (clean.length <= max) return [clean];
@@ -53,7 +53,7 @@ export function splitForTTS(text, max = 190) {
   while (rest.length > max) {
     let cut = -1;
     const win = rest.slice(0, max);
-    for (const sep of ['. ', '؟ ', '! ', '، ', '; ', ', ', ' ']) {
+    for (const sep of ['. ', '؟ ', '! ', ': ', '، ', '; ', ', ', ' ']) {
       const i = win.lastIndexOf(sep);
       if (i > max * 0.45) { cut = i + sep.length; break; }
     }

@@ -8,6 +8,7 @@ const FPS = 30;
 async function pickVideoCodec(W, H, needAudio) {
   const cands = [
     { name: 'mp4', container: 'mp4', vcodec: 'avc1.4d0034', acodec: 'mp4a.40.2', ext: 'mp4', mime: 'video/mp4' },
+    { name: 'mp4-opus', container: 'mp4', vcodec: 'avc1.4d0034', acodec: 'opus', ext: 'mp4', mime: 'video/mp4' },
     { name: 'webm', container: 'webm', vcodec: 'vp09.00.10.08', acodec: 'opus', ext: 'webm', mime: 'video/webm' },
     { name: 'webm-vp8', container: 'webm', vcodec: 'vp8', acodec: 'opus', ext: 'webm', mime: 'video/webm' },
   ];
@@ -72,7 +73,7 @@ export async function exportVideo({ canvas, W, H, project, tl, mix, quality, onP
   const withAudio = !!mix;
   if (codec.container === 'mp4') {
     cfg.video = { codec: 'avc', width: W, height: H };
-    if (withAudio) cfg.audio = { codec: 'aac', sampleRate: 48000, numberOfChannels: 2 };
+    if (withAudio) cfg.audio = { codec: codec.acodec === 'opus' ? 'opus' : 'aac', sampleRate: 48000, numberOfChannels: 2 };
   } else {
     cfg.video = { codec: codec.vcodec === 'vp8' ? 'V_VP8' : 'V_VP9', width: W, height: H, frameRate: FPS };
     if (withAudio) cfg.audio = { codec: 'A_OPUS', sampleRate: 48000, numberOfChannels: 2 };
