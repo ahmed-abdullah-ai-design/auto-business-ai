@@ -32,8 +32,7 @@
 /* calendar */
 .yt-calbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;font-size:.9rem}
 .yt-calbar .sp{flex:1}
-.cal-head{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:6px}
-.cal-head>div{font-size:.78rem;color:var(--muted);text-align:center;padding:4px 0;font-weight:600}
+.cal-h{font-size:.78rem;color:var(--muted);text-align:center;padding:2px 0 6px;font-weight:600;white-space:nowrap}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .cal-cell{background:var(--panel);border:1px solid var(--border);border-radius:10px;min-height:96px;padding:6px;display:flex;flex-direction:column;gap:3px;position:relative}
 .cal-cell.empty{background:transparent;border-color:transparent}
@@ -110,7 +109,7 @@ table.data td{font-size:.82rem}
 .yt-sched span{font-size:.8rem;color:var(--muted);min-width:52px}
 @media(max-width:640px){
   .cal-cell{min-height:74px;padding:4px}
-  .cal-head>div{font-size:.66rem}
+  .cal-h{font-size:.66rem;padding:0 0 4px}
   .cal-item{font-size:.62rem}
   .yt-row2{grid-template-columns:1fr}
   .yt-kpi b{font-size:1.25rem}

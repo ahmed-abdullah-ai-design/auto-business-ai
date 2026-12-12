@@ -114,15 +114,17 @@
     const byDay = {};
     for (const v of cal.videos) { const d = v.publish_at.slice(0, 10); (byDay[d] = byDay[d] || []).push(v); }
     const slots = cal.schedule || {};
-    const cells = [];
+    // Header cells and day cells live in ONE grid, so the dates can never drift
+    // out of line with the weekday names above them.
+    const cells = AR_DAYS.map(d => `<div class="cal-h">${d}</div>`);
+    for (let i = 0; i < startDow; i++) cells.push('<div class="cal-cell empty"></div>');
     for (let d = 1; d <= daysIn; d++) {
       const iso = `${month}-${String(d).padStart(2, '0')}`;
       const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
       const daySlots = slots[dow] || [];
       const items = byDay[iso] || [];
       const isToday = iso === new Date().toISOString().slice(0, 10);
-      const startCol = d === 1 ? ` style="grid-column-start:${startDow + 1}"` : '';
-      cells.push(`<div class="cal-cell ${isToday ? 'today' : ''}"${startCol}>
+      cells.push(`<div class="cal-cell ${isToday ? 'today' : ''}">
         <div class="cal-d"><b>${d}</b></div>
         ${daySlots.map(s => `<span class="cal-slot">${s}</span>`).join('')}
         ${items.map(v => `<a class="cal-item ${v.state === 'published' ? 'pub' : (v.kind === 'short' ? 'sh' : 'lg')}" href="#/yt/video/${v.id}" title="${esc(v.title || '')}">${esc((v.title || L('بدون عنوان', 'Untitled')).slice(0, 28))}</a>`).join('')}
@@ -143,7 +145,6 @@
       <button class="btn ghost sm" onclick="ytTpl('master')">${L('طبّق جدول البرومبت الجديد', 'Apply the new prompt schedule')}</button>
       <button class="btn ghost sm" onclick="ytTpl('current')">${L('رجّع الجدول الشغال', 'Restore current schedule')}</button>
     </div>
-    <div class="cal-head">${AR_DAYS.map(d => `<div>${d}</div>`).join('')}</div>
     <div class="cal-grid">${cells.join('')}</div>
     <div class="yt-legend"><span class="lg"></span> ${L('فيديو طويل', 'Long')} <span class="sh"></span> ${L('شورت', 'Short')} <span class="pub"></span> ${L('منشور', 'Published')}</div>`;
   }
