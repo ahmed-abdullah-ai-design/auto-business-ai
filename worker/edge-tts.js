@@ -1,3 +1,7 @@
+// PAUSED 2026-12-13. Do not import or call this module. The read-aloud socket it talks to is
+// not a supported service and the rights to its output are not verified. It is kept only as a
+// record of what was tried. Restore narration only with a supported engine with verified rights,
+// wired through the server, never from the browser.
 // Microsoft Edge read-aloud speech client (keyless Egyptian + multilingual voices).
 // Runs inside the Cloudflare Worker: the browser cannot open this socket itself.
 // Token algorithm ported from the edge-tts reference implementation and verified

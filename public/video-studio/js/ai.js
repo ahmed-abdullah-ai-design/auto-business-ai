@@ -23,9 +23,9 @@ export async function health() {
   try {
     const r = await post('/health', {});
     const d = await r.json();
-    return { ok: !!d.ok, models: d.models || [], error: d.error || '' };
+    return { ok: !!d.ok, models: d.models || [], narration: d.narration || (d.tts ? 'ready' : 'unavailable'), error: d.error || '' };
   } catch (e) {
-    return { ok: false, error: e.code || e.detail || String(e.message || e), models: [] };
+    return { ok: false, error: e.code || e.detail || String(e.message || e), models: [], narration: 'unavailable' };
   }
 }
 
@@ -65,12 +65,26 @@ export function splitForTTS(text, max = 90) {
   return parts;
 }
 
+// Narration is PAUSED (2026-12-13): the engine it used is not a supported service and the rights
+// to its output are not verified. The studio must not call the voice endpoint, and must never fall
+// back to a different engine. Script, storyboard, subtitles, render and export keep working.
+export const NARRATION_PAUSED = true;
+
+function narrationPaused() {
+  const e = new Error('narration_paused');
+  e.code = 'narration_paused';
+  e.detail = 'narration_paused';
+  return e;
+}
+
 export async function speak(text, { voice, model } = {}) {
+  if (NARRATION_PAUSED) throw narrationPaused();
   const r = await post('/voice', { text: String(text).slice(0, 200), voice, model });
   return await r.blob();
 }
 
 export async function speakAll(text, opts = {}, onPart) {
+  if (NARRATION_PAUSED) throw narrationPaused();
   const parts = splitForTTS(text);
   const out = [];
   for (let i = 0; i < parts.length; i++) {

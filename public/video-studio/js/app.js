@@ -1,4 +1,4 @@
-import { health, chat, speakAll } from './ai.js';
+import { health, chat, speakAll, NARRATION_PAUSED } from './ai.js';
 import { buildScriptPrompt, buildScenePrompt, parseJSONLoose, normalizeProject, normalizeScene, subtitleCues, toSRT } from './script.js';
 import { ASPECTS, STYLES, buildTimeline, drawFrame, drawThumb, layout } from './render.js';
 import { decodeBlob, buildMix, playFrom, audioCtx, concatBuffers, audioBufferToWav } from './audio.js';
@@ -62,7 +62,8 @@ function engineBar() {
   const bar = $('engine-bar');
   const ok = S.server;
   const parts = [
-    `<span class="pill"><i class="dot ${ok ? 'on' : ''}"></i> محرك الكتابة والصوت: ${ok ? 'متصل' : (S.authNeeded ? 'محتاج تسجيل دخول' : 'غير متصل')}</span>`,
+    `<span class="pill"><i class="dot ${ok ? 'on' : ''}"></i> محرك الكتابة: ${ok ? 'متصل' : (S.authNeeded ? 'محتاج تسجيل دخول' : 'غير متصل')}</span>`,
+    `<span class="pill"><i class="dot"></i> التعليق الصوتي: متوقف مؤقتًا</span>`,
     `<span class="pill"><i class="dot on"></i> الترجمة والتصدير: محلي</span>`,
     `<span class="pill"><i class="dot"></i> توليد مشاهد فيديو: غير متصل</span>`,
   ];
@@ -269,6 +270,7 @@ function renderSRT() {
 }
 
 async function makeVoice() {
+  if (NARRATION_PAUSED) { toast('التعليق الصوتي متوقف مؤقتًا. باقي الاستوديو شغال: السيناريو والستوري بورد والترجمة والتصدير.', true); return; }
   if (!S.server) { const h = await checkServer(); if (!S.server) { toast(h.error === 'auth_required' ? 'سجّل الدخول على المنصة الأول عشان التعليق الصوتي يشتغل' : 'محرك الصوت مش متوصل على السيرفر', true); return; } }
   const btn = $('btn-voice');
   btn.disabled = true;

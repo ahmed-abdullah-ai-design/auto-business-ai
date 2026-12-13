@@ -8,7 +8,6 @@ import docgen from '../lib/docgen.js';
 import board from '../lib/board.js';
 import skillsLib from '../lib/skills.js';
 import copilot from '../lib/copilot.js';
-import * as edge from './edge-tts.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -1244,7 +1243,8 @@ export async function handleApi(request, env) {
     try { cfg = await aiw.aiConfig(db, env); } catch (e) {}
     const p = (cfg.providers || [])[0];
     const groq = (cfg.providers || []).some(x => /groq\.com/.test(x.baseUrl || ''));
-    return json({ ok: !!(user && p), auth: !!user, ai: !!p, tts: true, ttsEngine: 'edge-ar-EG', groq: groq, models: (cfg.providers || []).map(x => x.model), error: !user ? 'auth_required' : (p ? '' : 'no_provider') });
+    // Narration is paused (see /api/studio/voice). Report it as unavailable, never as ready.
+    return json({ ok: !!(user && p), auth: !!user, ai: !!p, tts: false, ttsEngine: null, narration: 'paused', groq: groq, models: (cfg.providers || []).map(x => x.model), error: !user ? 'auth_required' : (p ? '' : 'no_provider') });
   }
 
   if (path === '/api/studio/script' && method === 'POST') {
@@ -1267,47 +1267,14 @@ export async function handleApi(request, env) {
     }
   }
 
+  // ---- Narration is PAUSED (2026-12-13) ----
+  // The engine this endpoint used is not a supported service and its output rights are not
+  // verified, so the path is switched off: no provider is called and there is no fallback to
+  // another engine. Do not re-enable it, and do not wire a replacement that is not a supported
+  // service with verified rights. Until one is, narration stays unavailable.
   if (path === '/api/studio/voice' && method === 'POST') {
     if (!user) return json({ error: 'auth_required' }, 401);
-    if (await rateLimitedDb(db, `sv:${user.id}`, 60000, 80)) return json({ error: 'rate_limited' }, 429);
-    const body = await readBody();
-    const text = String(body.text || '').trim().slice(0, 400);
-    if (!text) return json({ error: 'empty' }, 400);
-    const voice = String(body.voice || '');
-    let edgeError = '';
-
-    // 1) Free Egyptian/multilingual engine (no key, no terms gate).
-    if (/^[a-z]{2,3}-[A-Z]{2}-[A-Za-z0-9]{2,20}Neural$/.test(voice)) {
-      try {
-        const mp3 = await edge.synthesize(text, voice);
-        return new Response(mp3, { status: 200, headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' } });
-      } catch (e) {
-        edgeError = String((e && e.message) || e).slice(0, 120);
-      }
-    }
-
-    // 2) Groq Orpheus (needs the org admin to accept the model terms).
-    let cfg;
-    try { cfg = await aiw.aiConfig(db, env); } catch (e) { return json({ error: 'ai_config_error', detail: edgeError }, 503); }
-    const p = (cfg.providers || []).find(x => /groq\.com/.test(x.baseUrl || ''));
-    if (!p) return json({ error: 'tts_not_configured', detail: edgeError }, 503);
-    const modelId = body.model === 'canopylabs/orpheus-v1-english' ? 'canopylabs/orpheus-v1-english' : 'canopylabs/orpheus-arabic-saudi';
-    const gvoice = /^[a-z]{3,20}$/.test(voice) ? voice : 'fahad';
-    try {
-      const r = await fetch('https://api.groq.com/openai/v1/audio/speech', {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + p.key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: modelId, input: text.slice(0, 200), voice: gvoice, response_format: 'wav' }),
-      });
-      if (!r.ok) {
-        const d = await r.text().catch(() => '');
-        return json({ error: 'tts_failed', detail: (edgeError ? 'edge:' + edgeError + ' | ' : '') + d.slice(0, 160) }, 502);
-      }
-      const buf = await r.arrayBuffer();
-      return new Response(buf, { status: 200, headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' } });
-    } catch (e) {
-      return json({ error: 'tts_error', detail: (edgeError ? 'edge:' + edgeError + ' | ' : '') + String(e.message || e).slice(0, 160) }, 502);
-    }
+    return json({ error: 'tts_unavailable', message: 'narration_paused' }, 503);
   }
 
   if (path === '/api/health' && method === 'GET') {
