@@ -76,6 +76,9 @@ async function checkServer() {
   S.server = !!h.ok;
   S.authNeeded = !S.server && /auth_required/.test(h.error || '');
   engineBar();
+  // The capability list is rendered at boot, before this resolves, so refresh it
+  // once the real engine state is known.
+  if (document.getElementById('caps-list')) renderCaps();
   return h;
 }
 
