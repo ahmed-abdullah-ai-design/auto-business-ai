@@ -340,31 +340,85 @@
     };
   }
 
+  // Rule-based text review. Every rule is mechanical and explainable, so the
+  // label stays honest: this is a quick check, not a spell checker.
+  const REVIEW_RULES = [
+    { id: 'dbl-space', level: 'warn', test: function (t) { return /[ \t]{2,}/.test(t); }, msg: 'مسافة مكررة' },
+    { id: 'space-before-punct', level: 'warn', test: function (t) { return /[ \t]+[،؛؟!:.]/.test(t); }, msg: 'مسافة قبل علامة ترقيم' },
+    { id: 'no-space-after-punct', level: 'warn', test: function (t) { return /[،؛؟!:.][^\s\d\u0660-\u0669)%\]»"',.]/.test(t); }, msg: 'علامة ترقيم بدون مسافة بعدها' },
+    { id: 'doubled-punct', level: 'warn', test: function (t) { return /[!؟]{2,}/.test(t) || /(^|[^.\d])\.\.(?!\.)/.test(t); }, msg: 'علامة ترقيم مكررة' },
+    { id: 'mixed-digits', level: 'warn', test: function (t) { return /[0-9]/.test(t) && /[\u0660-\u0669]/.test(t); }, msg: 'أرقام عربية وإنجليزية في نفس النص' },
+    { id: 'edge-space', level: 'warn', test: function (t) { return /^[ \t]|[ \t]$/.test(t); }, msg: 'مسافة زايدة في بداية النص أو نهايته' }
+  ];
+
+  function repeatedWord(t) {
+    const words = t.split(/\s+/).filter(Boolean);
+    for (let i = 1; i < words.length; i++) {
+      const a = words[i - 1].replace(/[^\p{L}\p{N}]/gu, '');
+      const b = words[i].replace(/[^\p{L}\p{N}]/gu, '');
+      if (a.length > 1 && a.toLowerCase() === b.toLowerCase()) return words[i];
+    }
+    return '';
+  }
+
+  function quickReview(deck) {
+    const out = [];
+    const seen = {};
+    const FIELDS = { title: 'العنوان', subtitle: 'السطر التوضيحي', bullets: 'نقطة', table: 'الجدول', notes: 'ملاحظات الشريحة', callout: 'النص الجانبي', stats: 'الأرقام' };
+    function scan(i, field, raw) {
+      const t = String(raw == null ? '' : raw);
+      if (!t.trim()) return;
+      const hits = [];
+      REVIEW_RULES.forEach(function (r) { if (r.test(t)) hits.push(r.msg); });
+      const rep = repeatedWord(t);
+      if (rep) hits.push('كلمة مكررة: «' + rep + '»');
+      hits.forEach(function (msg) {
+        const key = i + '|' + field + '|' + msg;
+        if (seen[key]) return;
+        seen[key] = 1;
+        out.push({ slide: i, field: field, level: 'warn', msg: 'شريحة ' + (i + 1) + ' (' + (FIELDS[field] || field) + '): ' + msg });
+      });
+    }
+    (deck.slides || []).forEach(function (s, i) {
+      scan(i, 'title', s.title);
+      scan(i, 'subtitle', s.subtitle);
+      scan(i, 'callout', s.callout);
+      scan(i, 'notes', s.notes);
+      (s.bullets || []).forEach(function (b) { scan(i, 'bullets', b); });
+      if (s.table) {
+        (s.table.head || []).forEach(function (h) { scan(i, 'table', h); });
+        (s.table.rows || []).forEach(function (r) { (r || []).forEach(function (c) { scan(i, 'table', c); }); });
+      }
+      (s.stats || []).forEach(function (x) { if (x) { scan(i, 'stats', x.label); scan(i, 'stats', x.value); } });
+    });
+    return out;
+  }
+
   function checkDeck(deck) {
     const issues = [];
     const total = deck.slides.length;
-    if (!total) issues.push({ level: 'error', msg: 'Deck has no slides.' });
+    if (!total) issues.push({ level: 'error', msg: 'العرض مفيش فيه شرائح.' });
     deck.slides.forEach(function (s, i) {
-      const label = 'Slide ' + (i + 1);
+      const label = 'شريحة ' + (i + 1) + ':';
       const words = [].concat(s.bullets || [], [s.title || ''], [s.subtitle || ''], [s.callout || ''])
         .join(' ').trim().split(/\s+/).filter(Boolean).length;
-      if (s.layout === 'bullets' && (s.bullets || []).length > 6) issues.push({ level: 'error', msg: label + ': more than 6 bullets.' });
-      if (s.layout === 'bullets' && (s.bullets || []).some(function (b) { return String(b).length > 150; })) issues.push({ level: 'warn', msg: label + ': a bullet is very long (>150 chars).' });
-      if (words > 90 && ['bullets', 'two-col'].indexOf(s.layout) !== -1) issues.push({ level: 'warn', msg: label + ': crowded (' + words + ' words).' });
-      if (!String(s.title || '').trim() && s.layout !== 'image') issues.push({ level: 'error', msg: label + ': missing title.' });
-      if (s.layout === 'table' && (!s.table || !s.table.head || !s.table.head.length)) issues.push({ level: 'error', msg: label + ': table without header.' });
-      if (s.layout === 'chart' && (!s.chart || !s.chart.values || !s.chart.values.length)) issues.push({ level: 'error', msg: label + ': chart without data.' });
+      if (s.layout === 'bullets' && (s.bullets || []).length > 6) issues.push({ level: 'error', msg: label + ' أكثر من ٦ نقاط.' });
+      if (s.layout === 'bullets' && (s.bullets || []).some(function (b) { return String(b).length > 150; })) issues.push({ level: 'warn', msg: label + ' نقطة طويلة جدًا (أكثر من ١٥٠ حرف).' });
+      if (words > 90 && ['bullets', 'two-col'].indexOf(s.layout) !== -1) issues.push({ level: 'warn', msg: label + ' الشريحة مزحومة (' + words + ' كلمة).' });
+      if (!String(s.title || '').trim() && s.layout !== 'image') issues.push({ level: 'error', msg: label + ' العنوان ناقص.' });
+      if (s.layout === 'table' && (!s.table || !s.table.head || !s.table.head.length)) issues.push({ level: 'error', msg: label + ' الجدول بدون رؤوس أعمدة.' });
+      if (s.layout === 'chart' && (!s.chart || !s.chart.values || !s.chart.values.length)) issues.push({ level: 'error', msg: label + ' الرسم البياني بدون بيانات.' });
       const els = buildSlide(deck, s, i, total).elements;
       els.forEach(function (e) {
         if (e.x < -0.001 || e.y < -0.001 || e.x + e.w > W + 0.001 || e.y + e.h > H + 0.001) {
-          issues.push({ level: 'error', msg: label + ': element out of bounds (' + e.type + ').' });
+          issues.push({ level: 'error', msg: label + ' عنصر خارج حدود الشريحة (' + e.type + ').' });
         }
       });
     });
     return issues;
   }
 
-  const API = { W: W, H: H, M: M, DEFAULT_AUTHOR: DEFAULT_AUTHOR, DEFAULT_AUTHOR_AR: DEFAULT_AUTHOR_AR, DEFAULT_AUTHOR_EN: DEFAULT_AUTHOR_EN, authorFor: authorFor, THEMES: THEMES, LAYOUTS: LAYOUT_IDS, buildDeck: buildDeck, buildSlide: buildSlide, newSlide: newSlide, emptyDeck: emptyDeck, checkDeck: checkDeck, theme: T, isAr: isAr, headingFont: headingFont, bodyFont: bodyFont };
+  const API = { W: W, H: H, M: M, DEFAULT_AUTHOR: DEFAULT_AUTHOR, DEFAULT_AUTHOR_AR: DEFAULT_AUTHOR_AR, DEFAULT_AUTHOR_EN: DEFAULT_AUTHOR_EN, authorFor: authorFor, THEMES: THEMES, LAYOUTS: LAYOUT_IDS, buildDeck: buildDeck, buildSlide: buildSlide, newSlide: newSlide, emptyDeck: emptyDeck, checkDeck: checkDeck, quickReview: quickReview, theme: T, isAr: isAr, headingFont: headingFont, bodyFont: bodyFont };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.StudioDeck = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

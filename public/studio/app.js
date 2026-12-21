@@ -247,19 +247,39 @@
     clearTimeout(S.dirty);
     S.dirty = setTimeout(function () {
       const issues = D.checkDeck(S.deck);
+      const review = D.quickReview(S.deck);
       const errs = issues.filter(function (i) { return i.level === 'error'; });
       const st = $('qa-status');
-      st.textContent = issues.length ? (errs.length + ' خطأ، ' + (issues.length - errs.length) + ' تنبيه') : 'فحص التركيب: سليم';
-      st.style.color = errs.length ? '#B42318' : (issues.length ? '#8A6D00' : '#067647');
-      st.title = issues.map(function (i) { return i.msg; }).join('\n');
+      const total = issues.length + review.length;
+      st.textContent = total
+        ? (errs.length + ' خطأ، ' + (issues.length - errs.length) + ' تنبيه، ' + review.length + ' ملاحظة نصية')
+        : 'فحص التركيب: سليم';
+      st.style.color = errs.length ? '#B42318' : (total ? '#8A6D00' : '#067647');
+      st.title = issues.map(function (i) { return i.msg; }).concat(review.map(function (r) { return r.msg; })).join('\n');
       const ins = $('inspector');
       const old = ins.querySelector('.qa-list'); if (old) old.remove();
-      if (issues.length) {
+      if (total) {
         const box = document.createElement('div');
         box.className = 'sec qa-list';
-        box.innerHTML = '<h3>فحص الجودة</h3>' + issues.map(function (i) {
-          return '<div class="hint" style="color:' + (i.level === 'error' ? '#B42318' : '#8A6D00') + '">• ' + esc(i.msg) + '</div>';
-        }).join('');
+        let html = '';
+        if (issues.length) {
+          html += '<h3>فحص الجودة</h3>' + issues.map(function (i) {
+            return '<div class="hint" style="color:' + (i.level === 'error' ? '#B42318' : '#8A6D00') + '">• ' + esc(i.msg) + '</div>';
+          }).join('');
+        }
+        if (review.length) {
+          html += '<h3>فحص سريع للنص</h3><p class="hint">فحص آلي لقواعد الشكل: مسافات، ترقيم، كلمات مكررة، خلط أرقام. مش تدقيق إملائي.</p>' +
+            review.map(function (r) {
+              return '<button type="button" class="hint qa-jump" data-slide="' + r.slide + '" style="color:#8A6D00;display:block;width:100%;text-align:right;background:none;border:0;padding:2px 0;cursor:pointer">• ' + esc(r.msg) + '</button>';
+            }).join('');
+        }
+        box.innerHTML = html;
+        box.addEventListener('click', function (ev) {
+          const b = ev.target.closest ? ev.target.closest('.qa-jump') : null;
+          if (!b) return;
+          S.index = parseInt(b.getAttribute('data-slide'), 10) || 0;
+          renderAll();
+        });
         ins.appendChild(box);
       }
     }, 120);
