@@ -381,6 +381,104 @@
     return deck;
   }
 
+
+  // ---- Word and Excel import (client-side, no server) ----
+  // Both formats are a ZIP of XML. Read the central directory, inflate with the
+  // browser's own DecompressionStream, then pull the text out with DOMParser.
+  async function unzipEntries(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('الملف مش ملف Office صالح');
+    const count = dv.getUint16(eocd + 10, true);
+    let off = dv.getUint32(eocd + 16, true);
+    const out = {};
+    for (let n = 0; n < count; n++) {
+      if (dv.getUint32(off, true) !== 0x02014b50) break;
+      const method = dv.getUint16(off + 10, true);
+      const csize = dv.getUint32(off + 20, true);
+      const nameLen = dv.getUint16(off + 28, true);
+      const extraLen = dv.getUint16(off + 30, true);
+      const commentLen = dv.getUint16(off + 32, true);
+      const lho = dv.getUint32(off + 42, true);
+      const name = new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nameLen));
+      off += 46 + nameLen + extraLen + commentLen;
+      const lnameLen = dv.getUint16(lho + 26, true);
+      const lextraLen = dv.getUint16(lho + 28, true);
+      const start = lho + 30 + lnameLen + lextraLen;
+      out[name] = { method: method, data: u8.subarray(start, start + csize) };
+    }
+    return out;
+  }
+
+  async function entryText(entries, name) {
+    const e = entries[name];
+    if (!e) return '';
+    if (e.method === 0) return new TextDecoder().decode(e.data);
+    if (typeof DecompressionStream === 'undefined') throw new Error('المتصفح مش بيدعم فك الضغط');
+    const stream = new Blob([e.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return await new Response(stream).text();
+  }
+
+  function xmlDoc(xml) { return new DOMParser().parseFromString(xml, 'application/xml'); }
+
+  async function docxText(buf) {
+    const z = await unzipEntries(buf);
+    const xml = await entryText(z, 'word/document.xml');
+    if (!xml) throw new Error('مفيش نص جوه ملف Word');
+    const doc = xmlDoc(xml);
+    const paras = Array.prototype.slice.call(doc.getElementsByTagNameNS('*', 'p'));
+    const lines = [];
+    paras.forEach(function (p) {
+      const parts = Array.prototype.slice.call(p.getElementsByTagNameNS('*', 't')).map(function (t) { return t.textContent; });
+      const line = parts.join('').replace(/\s+/g, ' ').trim();
+      if (line) lines.push(line);
+    });
+    return lines.join('\n');
+  }
+
+  async function xlsxText(buf) {
+    const z = await unzipEntries(buf);
+    const shared = [];
+    const ssXml = await entryText(z, 'xl/sharedStrings.xml');
+    if (ssXml) {
+      Array.prototype.slice.call(xmlDoc(ssXml).getElementsByTagNameNS('*', 'si')).forEach(function (si) {
+        shared.push(Array.prototype.slice.call(si.getElementsByTagNameNS('*', 't')).map(function (t) { return t.textContent; }).join(''));
+      });
+    }
+    let sheetPath = 'xl/worksheets/sheet1.xml';
+    const wbXml = await entryText(z, 'xl/workbook.xml');
+    const relXml = await entryText(z, 'xl/_rels/workbook.xml.rels');
+    if (wbXml && relXml) {
+      const sheet = xmlDoc(wbXml).getElementsByTagNameNS('*', 'sheet')[0];
+      const rid = sheet && (sheet.getAttribute('r:id') || sheet.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'));
+      if (rid) {
+        const rels = Array.prototype.slice.call(xmlDoc(relXml).getElementsByTagNameNS('*', 'Relationship'));
+        const rel = rels.filter(function (r) { return r.getAttribute('Id') === rid; })[0];
+        const target = rel && rel.getAttribute('Target');
+        if (target) sheetPath = 'xl/' + String(target).replace(/^\/?xl\//, '').replace(/^\//, '');
+      }
+    }
+    const sx = await entryText(z, sheetPath);
+    if (!sx) throw new Error('مفيش بيانات جوه ملف Excel');
+    const rows = Array.prototype.slice.call(xmlDoc(sx).getElementsByTagNameNS('*', 'row')).slice(0, 300);
+    const lines = [];
+    rows.forEach(function (row) {
+      const cells = Array.prototype.slice.call(row.getElementsByTagNameNS('*', 'c')).map(function (c) {
+        const type = c.getAttribute('t');
+        if (type === 's') { const v = c.getElementsByTagNameNS('*', 'v')[0]; return shared[Number(v && v.textContent)] || ''; }
+        if (type === 'inlineStr') return Array.prototype.slice.call(c.getElementsByTagNameNS('*', 't')).map(function (t) { return t.textContent; }).join('');
+        const v = c.getElementsByTagNameNS('*', 'v')[0];
+        return v ? v.textContent : '';
+      }).map(function (x) { return String(x).replace(/\s+/g, ' ').trim(); });
+      const line = cells.join(' | ').replace(/(\s*\|\s*)+$/, '');
+      if (line.replace(/[|\s]/g, '')) lines.push(line);
+    });
+    return lines.join('\n');
+  }
+
   async function importFile(e) {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
@@ -388,7 +486,13 @@
     note.hidden = false; note.textContent = 'جاري قراءة الملف…';
     try {
       let text = '';
-      if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+      if (/\.(docx|docm)$/i.test(f.name)) {
+        text = await docxText(await f.arrayBuffer());
+        note.textContent = 'تمت قراءة ملف Word.';
+      } else if (/\.(xlsx|xlsm)$/i.test(f.name)) {
+        text = await xlsxText(await f.arrayBuffer());
+        note.textContent = 'تمت قراءة ملف Excel (أول شيت).';
+      } else if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
         if (!window.loadPdfJs) throw new Error('قارئ PDF لم يُحمَّل');
         const pdfjs = await window.loadPdfJs();
         const buf = await f.arrayBuffer();
