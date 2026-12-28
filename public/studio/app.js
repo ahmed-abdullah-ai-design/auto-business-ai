@@ -243,6 +243,30 @@
     box.style.height = (SH * scale + 28) + 'px';
   }
 
+  function runSpellCheck(btn) {
+    const out = $('spell-out');
+    if (!out || !window.StudioSpell) return;
+    btn.disabled = true;
+    btn.textContent = 'بيحمّل القائمة…';
+    out.innerHTML = '<p class="hint">لحظة، بيقرأ قائمة الكلمات.</p>';
+    window.StudioSpell.load().then(function () {
+      const found = window.StudioSpell.scanDeck(S.deck);
+      btn.textContent = 'إعادة الفحص';
+      btn.disabled = false;
+      if (!found.length) {
+        out.innerHTML = '<div class="hint" style="color:#067647">مفيش كلمة خارج القائمة.</div>';
+        return;
+      }
+      out.innerHTML = found.map(function (r) {
+        return '<button type="button" class="hint qa-jump" data-slide="' + r.slide + '" style="color:#8A6D00;display:block;width:100%;text-align:right;background:none;border:0;padding:2px 0;cursor:pointer">• ' + esc(r.msg) + '</button>';
+      }).join('') + '<p class="hint">الكلمات دي مش موجودة في القائمة، وممكن تكون أسماء أو مصطلحات أو تصريف مش في القائمة. راجعها بنفسك.</p>';
+    }).catch(function (err) {
+      btn.textContent = 'افحص الإملاء';
+      btn.disabled = false;
+      out.innerHTML = '<div class="hint" style="color:#B42318">تعذر تحميل قائمة الكلمات (' + esc(err && err.message ? err.message : 'خطأ') + ').</div>';
+    });
+  }
+
   function scheduleQA() {
     clearTimeout(S.dirty);
     S.dirty = setTimeout(function () {
@@ -258,7 +282,7 @@
       st.title = issues.map(function (i) { return i.msg; }).concat(review.map(function (r) { return r.msg; })).join('\n');
       const ins = $('inspector');
       const old = ins.querySelector('.qa-list'); if (old) old.remove();
-      if (total) {
+      {
         const box = document.createElement('div');
         box.className = 'sec qa-list';
         let html = '';
@@ -273,8 +297,13 @@
               return '<button type="button" class="hint qa-jump" data-slide="' + r.slide + '" style="color:#8A6D00;display:block;width:100%;text-align:right;background:none;border:0;padding:2px 0;cursor:pointer">• ' + esc(r.msg) + '</button>';
             }).join('');
         }
+        html += '<h3>فحص إملائي</h3>' +
+          '<p class="hint">يقارن الكلمات بقائمة من ٣٫٤ مليون كلمة عربية (قائمة كلمات، مش مدقق لغوي). أول مرة بيحمّل القائمة، حوالي ٣ ميجا.</p>' +
+          '<button type="button" class="btn" id="btn-spell" style="margin:4px 0">افحص الإملاء</button>' +
+          '<div id="spell-out"></div>';
         box.innerHTML = html;
         box.addEventListener('click', function (ev) {
+          if (ev.target && ev.target.id === 'btn-spell') { runSpellCheck(ev.target); return; }
           const b = ev.target.closest ? ev.target.closest('.qa-jump') : null;
           if (!b) return;
           S.index = parseInt(b.getAttribute('data-slide'), 10) || 0;
