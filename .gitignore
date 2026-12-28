@@ -1,2 +1,5 @@
 data/
 node_modules/
+
+# hallmark lint artifacts
+.hallmark/
